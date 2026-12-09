@@ -1354,7 +1354,7 @@ class CreatureSourceBinding(models.Model):
     def clean(self):
         super().clean()
         if self.trigger_type == self.TriggerType.ITEM:
-            if not self.item_trigger_id:
+            if not self.item_trigger_id and self.item_trigger is None:
                 raise ValidationError({"item_trigger": "Item-Trigger ist erforderlich."})
             if self.technique_trigger_id:
                 raise ValidationError({"technique_trigger": "Bei Item-Trigger leer lassen."})

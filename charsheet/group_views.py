@@ -1319,6 +1319,7 @@ def game_master_screen(request, group_id: int):
                 ("counter", "Zähler"),
                 ("school_level", "Erlernte Schulstufen"),
                 ("school_level_grant", "Schulstufen"),
+                ("spell_focus", "Fokus"),
                 ("rule_flag", "Regel aktivieren"),
                 ("attribute", "Attribut"),
                 ("stat", "Abgeleiteter Wert"),
