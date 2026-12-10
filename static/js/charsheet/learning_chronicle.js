@@ -14,6 +14,7 @@ export function initLearningChronicle(form, cartBody, controller) {
   let proxies = [];
   let lastTotals = {};
   let activeCategory = "";
+  let sortOrder = "default";
   const rankKinds = new Set(["attr", "trait", "skill", "skill-cs", "lang", "school", "magic-aspect", "vampire-power"]);
   const groupName = (group) => group?.querySelector(".learn_group_heading > span, summary > span")?.textContent || "";
   const knownKinds = new Set(["trait", "skill", "skill-cs", "lang", "school", "lesson", "magic-aspect", "vampire-power", "vampire-trait"]);
@@ -92,6 +93,46 @@ export function initLearningChronicle(form, cartBody, controller) {
     source.removeAttribute("tabindex");
     source.removeAttribute("role");
   });
+
+  const catalogGroups = new Map();
+  const sortedCatalogs = new Map();
+  const nameCollator = new Intl.Collator("de", { sensitivity: "base", numeric: true });
+  sources.forEach((source) => {
+    const body = source.parentElement;
+    if (!catalogGroups.has(body)) catalogGroups.set(body, []);
+    catalogGroups.get(body).push(source);
+  });
+  const renderCatalog = (panel) => {
+    if (!panel) return;
+    const sort = sortOrder;
+    const sorted = sort !== "default";
+    panel.classList.toggle("learn_catalog--sorted", sorted);
+    if (!sorted) {
+      catalogGroups.forEach((items, body) => {
+        if (!panel.contains(body)) return;
+        items.forEach((source, index) => {
+          if (body.children[index] !== source) body.insertBefore(source, body.children[index] || null);
+        });
+      });
+      sortedCatalogs.get(panel)?.remove();
+      return;
+    }
+    let catalog = sortedCatalogs.get(panel);
+    if (!catalog) {
+      catalog = document.createElement("section");
+      catalog.className = "shop_group learn_sorted_options";
+      catalog.innerHTML = '<table class="shop_table"><tbody></tbody></table>';
+      sortedCatalogs.set(panel, catalog);
+    }
+    if (!panel.contains(catalog)) panel.prepend(catalog);
+    const body = catalog.querySelector("tbody");
+    sources.filter((source) => panel.contains(source)).sort((left, right) => {
+      const order = nameCollator.compare(left.dataset.name || "", right.dataset.name || "");
+      return sort === "name-desc" ? -order : order;
+    }).forEach((source, index) => {
+      if (body.children[index] !== source) body.insertBefore(source, body.children[index] || null);
+    });
+  };
 
   const renderRanks = () => {
     sources.forEach((source) => {
@@ -252,6 +293,7 @@ export function initLearningChronicle(form, cartBody, controller) {
   const renderSection = () => {
     const tab = form.querySelector('[role="tab"][aria-selected="true"]');
     const panel = document.getElementById(tab?.getAttribute("aria-controls"));
+    renderCatalog(panel);
     const category = panel?.id || "";
     const categoryChanged = category !== activeCategory;
     if (categoryChanged) {
@@ -334,6 +376,33 @@ export function initLearningChronicle(form, cartBody, controller) {
   });
   form.addEventListener("learn:plan-updated", (event) => renderPlan(event.detail));
   form.addEventListener("learn:filters-updated", renderSection);
+  form.querySelectorAll("[data-learn-view]").forEach((button) => button.addEventListener("click", () => {
+    const list = form.classList.toggle("learn_view--list");
+    button.dataset.learnView = list ? "list" : "cards";
+    const label = list ? "Listenansicht; zur Kartenansicht wechseln" : "Kartenansicht; zur Listenansicht wechseln";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.querySelectorAll("[data-view-icon]").forEach((icon) => {
+      icon.toggleAttribute("hidden", icon.dataset.viewIcon !== button.dataset.learnView);
+    });
+  }));
+  form.querySelectorAll("[data-learn-sort]").forEach((button) => button.addEventListener("click", () => {
+    const orders = ["default", "name-asc", "name-desc"];
+    sortOrder = orders[(orders.indexOf(sortOrder) + 1) % orders.length];
+    button.dataset.learnSort = sortOrder;
+    const label = ({
+      default: "Nach Gruppen; zu A–Z über alle Gruppen wechseln",
+      "name-asc": "A–Z über alle Gruppen; zu Z–A wechseln",
+      "name-desc": "Z–A über alle Gruppen; zur Gruppierung wechseln",
+    })[sortOrder];
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.querySelectorAll("[data-sort-icon]").forEach((icon) => {
+      icon.toggleAttribute("hidden", icon.dataset.sortIcon !== sortOrder);
+    });
+    renderSection();
+    form.dispatchEvent(new CustomEvent("learn:category-updated"));
+  }));
   form.querySelectorAll('[role="tab"]').forEach((tab) => tab.addEventListener("click", () => queueMicrotask(renderSection)));
   const tabs = form.querySelector(".learn_tabs__list");
   new MutationObserver(renderSection).observe(tabs, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });

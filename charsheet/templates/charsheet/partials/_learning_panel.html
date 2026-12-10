@@ -172,6 +172,17 @@
                         aria-label="Lernoptionen filtern"
                       >
                     <select id="learnGroupFilter" aria-label="Lerngruppe filtern"><option value="">Alle Gruppen</option></select>
+                    <div class="learn_catalog_controls">
+                      <button type="button" data-learn-view="cards" aria-label="Kartenansicht; zur Listenansicht wechseln" title="Kartenansicht; zur Listenansicht wechseln">
+                        <svg data-view-icon="cards" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                        <svg data-view-icon="list" hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 5h12 M9 12h12 M9 19h12 M3 5h1 M3 12h1 M3 19h1"/></svg>
+                      </button>
+                      <button type="button" data-learn-sort="default" aria-label="Nach Gruppen; zu A–Z über alle Gruppen wechseln" title="Nach Gruppen; zu A–Z über alle Gruppen wechseln">
+                        <svg data-sort-icon="default" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4h6 M6 8h15 M6 12h15 M3 16h6 M6 20h15"/></svg>
+                        <svg data-sort-icon="name-asc" hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 4v16 m-3-3 3 3 3-3 M3 10l3-7 3 7 M4 8h4 M3 14h6l-6 7h6"/></svg>
+                        <svg data-sort-icon="name-desc" hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 4v16 m-3-3 3 3 3-3 M3 3h6l-6 7h6 M3 21l3-7 3 7 M4 19h4"/></svg>
+                      </button>
+                    </div>
                     {% if learn_magic_tab_visible %}
                       <div class="learn_magic_filter_menu" data-learn-magic-source-filter-menu>
                         <button
