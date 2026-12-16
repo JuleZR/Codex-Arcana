@@ -491,11 +491,23 @@ export function initShopMenu() {
     replacement?.setSelectionRange(selectionStart, selectionEnd);
   });
 
-  document.addEventListener("charsheet:partials-applied", (event) => {
+  const syncShop = (targets) => {
     if (transactionPending) return;
-    const targets = event.detail?.targets || [];
     if (targets.includes("shop-panel-sell")) {
       modePanels = Array.from(document.querySelectorAll("[data-shop-mode-panel]"));
+      const available = new Map(Array.from(
+        document.querySelectorAll("#shop-panel-sell [data-shop-item]"),
+        (row) => {
+          const item = parseRowPayload(row);
+          return [item.characterItemId, item];
+        },
+      ));
+      for (const [key, entry] of cart) {
+        if (entry.mode !== "sell") continue;
+        const item = available.get(entry.characterItemId);
+        if (!item) cart.delete(key);
+        else cart.set(key, { ...item, qty: Math.min(entry.qty, item.availableQty) });
+      }
       sellGroupDisclosureState = initPersistentDetails(
         "#shop-panel-sell [data-shop-group]",
         "codexArcana.shop.categoryDisclosure.v1",
@@ -504,7 +516,7 @@ export function initShopMenu() {
       syncModeUi();
       applyFilter();
     }
-    if (targets.includes("sheetWalletPanel")) {
+    if (targets.includes("sheetWalletPanel") || targets.includes("sheetSecondaryPage")) {
       const value = document.querySelector("#sheetWalletPanel .wallet_total__value");
       if (value) {
         baseBalance = readInt(value.textContent.replace(/[^\d-]/g, ""), baseBalance);
@@ -512,8 +524,10 @@ export function initShopMenu() {
         if (headerBalance) headerBalance.textContent = fmtKs(baseBalance);
       }
     }
-    render();
-  });
+    if (targets.some(id => ["shop-panel-sell", "sheetWalletPanel", "sheetSecondaryPage"].includes(id))) render();
+  };
+  document.addEventListener("charsheet:partials-applied", (event) => syncShop(event.detail?.targets || []));
+  shopWindow.addEventListener("shop:sell-updated", () => syncShop(["shop-panel-sell"]));
 
   discountInput.addEventListener("input", render);
   discountDecBtn.addEventListener("click", () => {

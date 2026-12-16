@@ -1,6 +1,6 @@
 import { createChoiceModalController } from "./choice_modal.js?v=20261017-decisions";
 import { clamp, escapeHtml, readInt } from "./utils.js?v=20260622a";
-import { initLearningChronicle } from "./learning_chronicle.js?v=20261210-list-sort";
+import { initLearningChronicle } from "./learning_chronicle.js?v=20261216-totals";
 
 const LANGUAGE_LITERACY_MIN_LEVEL = 3;
 const renderOpenSpellSlotMarkup = (remaining) => {
@@ -1304,11 +1304,9 @@ function initLearningCart(form, cartBody, budgetEl, spentEl, remainingEl, valida
   });
 
   if (form.dataset.learnTotalsBound !== "1") {
-    document.addEventListener("learn:refresh-totals", refreshTotals);
+    document.addEventListener("learn:refresh-totals", refreshTotals, form.learningListeners);
     form.dataset.learnTotalsBound = "1";
   }
-
-  refreshTotals();
 
   const clearCart = () => {
     getRows().forEach((row) => row.remove());
@@ -1318,6 +1316,8 @@ function initLearningCart(form, cartBody, budgetEl, spentEl, remainingEl, valida
 
   return { clearCart, refreshTotals, addFromSource, getOfferCost };
 }
+
+let activeLearningListeners;
 
 export function initLearningMenu({ choiceWindowController = null } = {}) {
   const form = document.getElementById("learnForm");
@@ -1329,10 +1329,6 @@ export function initLearningMenu({ choiceWindowController = null } = {}) {
   const applyBtn = document.getElementById("learnApplyBtn");
   const filterInput = document.getElementById("learnFilterInput");
   const hiddenInputContainer = document.getElementById("learnPendingChoiceInputs");
-  const pendingNotices = Array.from(document.querySelectorAll("[data-pending-choice-notice]"));
-  const pendingTriggers = Array.from(document.querySelectorAll("[data-pending-choice-trigger]"));
-  const centerPendingNotice = document.getElementById("learnPendingChoiceCenterNotice");
-  const sidebarPendingNotice = document.getElementById("learnPendingChoiceNotice");
   if (!form || !cartBody || !budgetEl || !spentEl || !remainingEl || !applyBtn || !hiddenInputContainer) {
     return null;
   }
@@ -1340,9 +1336,13 @@ export function initLearningMenu({ choiceWindowController = null } = {}) {
     return null;
   }
   form.dataset.learningMenuBound = "1";
+  activeLearningListeners?.abort();
+  activeLearningListeners = new form.ownerDocument.defaultView.AbortController();
+  form.learningListeners = { signal: activeLearningListeners.signal };
 
   const cartController = initLearningCart(form, cartBody, budgetEl, spentEl, remainingEl, validationHint, applyBtn);
-  initLearningChronicle(form, cartBody, cartController);
+  // Calculate once after both the plan and the pending choices are bound.
+  initLearningChronicle(form, cartBody, cartController, { refresh: false });
   const entityDialog = document.getElementById("learnDivineEntityDialog");
   const entityForm = document.getElementById("learnDivineEntityForm");
   if (entityDialog instanceof HTMLDialogElement && entityForm instanceof HTMLFormElement) {
@@ -1416,7 +1416,11 @@ export function initLearningMenu({ choiceWindowController = null } = {}) {
   }).length;
 
   const syncPendingNotice = (event = null) => {
+    const pendingNotices = Array.from(document.querySelectorAll("[data-pending-choice-notice]"));
+    const centerPendingNotice = document.getElementById("learnPendingChoiceCenterNotice");
+    const sidebarPendingNotice = document.getElementById("learnPendingChoiceNotice");
     if (!pendingNotices.length) {
+      if (!event) cartController.refreshTotals();
       return;
     }
     const hasPending = choiceController
@@ -1442,15 +1446,13 @@ export function initLearningMenu({ choiceWindowController = null } = {}) {
     cartController.refreshTotals();
   };
 
-  pendingTriggers.forEach((trigger) => {
-    trigger.addEventListener("click", () => {
-      const opened = choiceController?.openNextPendingChoice() || false;
-      if (!opened && choiceWindowController?.open) {
-        choiceWindowController.open();
-      }
-    });
-  });
-  document.addEventListener("learn:choices-updated", syncPendingNotice);
+  form.openPendingChoices = () => {
+    if (!choiceController?.openNextPendingChoice()) choiceWindowController?.open();
+  };
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-pending-choice-trigger]")) form.openPendingChoices();
+  }, form.learningListeners);
+  document.addEventListener("learn:choices-updated", syncPendingNotice, form.learningListeners);
   syncPendingNotice();
 
   form.addEventListener("learn:applied", (event) => {
@@ -1639,12 +1641,12 @@ export function initLearningMenu({ choiceWindowController = null } = {}) {
     if (!clickedSourceMenu && !clickedGradeMenu) {
       closeMagicFilterMenus();
     }
-  });
+  }, form.learningListeners);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       closeMagicFilterMenus();
     }
-  });
+  }, form.learningListeners);
   form.addEventListener("learn:career-updated", applyLearningFilters);
   applyLearningFilters();
 

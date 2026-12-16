@@ -383,8 +383,9 @@ _DAMAGE_GAUGE_TICK_INNER_MAJOR = 70
 _DAMAGE_GAUGE_TICK_INNER_MINOR = 76
 
 
-def build_creature_card_training_context(card):
-    engine = CreatureEngine(card)
+def build_creature_card_training_context(card, *, engine=None):
+    if engine is None:
+        engine = CreatureEngine(card)
     base_creature = engine.creature
     traits = list(card.trait_overrides.select_related("trait").all())
     base_trait_rows = list(base_creature.traits.select_related("trait").prefetch_related("choices").all())
@@ -912,6 +913,8 @@ def build_creature_card_training_context(card):
 
     def calculated_core_value(field_name, getter):
         current_value = getattr(card, field_name)
+        if current_value is None:
+            return getter(engine)
         setattr(card, field_name, None)
         try:
             return getter(CreatureEngine(card))
@@ -2352,6 +2355,7 @@ def _merge_magic_effect_payloads(
     return visible_summary, merged_payloads
 
 
+@sheet_input()
 def _character_item_effect_summary_for_view(
     character_item: CharacterItem,
     *,
@@ -2360,12 +2364,12 @@ def _character_item_effect_summary_for_view(
 ) -> str:
     """Return legacy effect summary only where it is allowed for this viewer path."""
     if (
-        (
+        not include_controls
+        and sl_effect_group_id is None
+        and (
             item_identification_initialized(character_item)
             or character_item.effect_identifications.exists()
         )
-        and not include_controls
-        and sl_effect_group_id is None
     ):
         return ""
     return character_item.magic_effect_summary or ""
@@ -3084,6 +3088,11 @@ def _build_character_item_magic_tooltip_rows(
     return rows
 
 
+@sheet_input()
+def _owner_school_ids(owner):
+    return set(owner.schools.values_list("school_id", flat=True))
+
+
 def _load_character_item_modifier_payloads(
     character_items: list[CharacterItem],
     *,
@@ -3237,18 +3246,9 @@ def _load_character_item_modifier_payloads(
         )
         if not merged_effects:
             continue
-        character_race_id = character_item.owner.race_id if character_item.owner_id else None
-
-        character_school_ids = (
-            set(
-                character_item.owner.schools.values_list(
-                    "school_id",
-                    flat=True,
-                )
-            )
-            if character_item.owner_id
-            else set()
-        )
+        owner = character_item.owner if character_item.owner_id else None
+        character_race_id = owner.race_id if owner else None
+        character_school_ids = _owner_school_ids(owner) if owner else set()
         modifiers_by_character_item_id[character_item_id] = []
         for effect in sorted(merged_effects, key=lambda entry: (int(entry.sort_order or 0), int(entry.id or 0))):
             if not include_unidentified and not is_character_item_effect_identified(character_item, effect):
@@ -3258,9 +3258,7 @@ def _load_character_item_modifier_payloads(
                 invested_cp=character_item.invested_cp,
                 character_race_id=character_race_id,
                 character_school_ids=character_school_ids,
-                character=(
-                    character_item.owner if character_item.owner_id else None
-                ),
+                character=owner,
             )
             payload["character_item_id"] = character_item_id
             modifiers_by_character_item_id[character_item_id].append(payload)
@@ -3530,6 +3528,8 @@ def _build_alchemical_brew_requirement_line(
     """Return the generated crafting line for an alchemical brew."""
     if hasattr(item, "_card_draft_brew"):
         brew = item._card_draft_brew
+    elif "alchemicalbrewstats" in item._state.fields_cache:
+        brew = item._state.fields_cache["alchemicalbrewstats"]
     else:
         brew = (
             AlchemicalBrewStats.objects
@@ -4636,6 +4636,21 @@ def _prettify_source_id(value: object) -> str:
     return text.replace("_", " ").replace("-", " ").strip().title()
 
 
+@sheet_input()
+def _source_item(pk):
+    return CharacterItem.objects.select_related("item__item_type").filter(
+        pk=pk,
+    ).first()
+
+
+@sheet_input()
+def _source_rune(pk):
+    return ItemRune.objects.select_related("rune", "item__item").filter(
+        pk=pk,
+    ).first()
+
+
+@sheet_input()
 def _resolve_modifier_source_name(engine, source_type: object, source_id: object) -> str:
     """Return a readable source label for one modifier explanation row."""
     source_type_text = str(source_type or "").strip().lower()
@@ -4697,24 +4712,23 @@ def _resolve_modifier_source_name(engine, source_type: object, source_id: object
         if item is not None:
             return item.name
     if source_type_text == "characteritem" and source_id_text.isdigit():
-        character_item = CharacterItem.objects.filter(
-            pk=int(source_id_text)
-        ).select_related("item__item_type", "item").first()
+        character_item = _source_item(int(source_id_text))
         if character_item is not None:
             return character_item.effective_name
     if source_type_text == SOURCE_ITEM_RUNE and source_id_text.isdigit():
-        item_rune = ItemRune.objects.filter(pk=int(source_id_text)).select_related("rune", "item__item").first()
+        item_rune = _source_rune(int(source_id_text))
         if item_rune is not None:
             return item_rune.rune.name
     return _prettify_source_id(source_id_text or source_type_text)
 
 
+@sheet_input()
 def _resolve_modifier_source_detail(engine, source_type: object, source_id: object) -> str:
     """Return an optional compact detail line for one modifier source."""
     source_type_text = str(source_type or "").strip().lower()
     source_id_text = str(source_id or "").strip()
     if source_type_text == SOURCE_ITEM_RUNE and source_id_text.isdigit():
-        item_rune = ItemRune.objects.filter(pk=int(source_id_text)).select_related("item__item").first()
+        item_rune = _source_rune(int(source_id_text))
         if item_rune is not None:
             return f"auf {item_rune.item.effective_name}"
     if source_type_text != "technique":
@@ -4770,15 +4784,14 @@ def _clean_modifier_note_text(note_text: object, *, invested_cp: object = "") ->
     return text
 
 
+@sheet_input()
 def _item_source_invested_cp(source_type: object, source_id: object) -> int | None:
     source_type_text = str(source_type or "").strip().lower()
     source_id_text = str(source_id or "").strip()
     if not source_id_text.isdigit():
         return None
     if source_type_text == "characteritem":
-        character_item = CharacterItem.objects.filter(
-            pk=int(source_id_text)
-        ).select_related("item__item_type", "item").first()
+        character_item = _source_item(int(source_id_text))
         if character_item is None:
             return None
         return character_item.invested_cp if character_item.invested_cp is not None else character_item.item.invested_cp
@@ -4894,6 +4907,7 @@ def _modifier_target_domain_for_stat_key(stat_key: str) -> str:
     return "combat" if str(stat_key or "").startswith("dmg_") else "derived_stat"
 
 
+@sheet_input()
 def _character_item_weapon_target_context(
     character_item: CharacterItem,
     weapon_stats=None,
@@ -5475,6 +5489,14 @@ def _skill_card_description(skill: Skill) -> str:
     return skill.description
 
 
+def _character_skill_entries(character):
+    return list(
+        character.characterskill_set
+        .select_related("skill", "skill__attribute", "skill__category")
+        .order_by("skill__name", "specification", "id")
+    )
+
+
 def _build_skill_rows(
     character: Character,
     engine,
@@ -5760,8 +5782,11 @@ def _build_skill_rows(
             offensive_stats = ranged_stats or weapon_stats
             if offensive_stats is None:
                 continue
-            linked_skill_ids = {entry.id for entry in offensive_stats.skills.all()}
-            if skill_id not in linked_skill_ids:
+            if offensive_stats not in weapon_skills:
+                weapon_skills[offensive_stats] = {
+                    entry.id for entry in offensive_stats.skills.all()
+                }
+            if skill_id not in weapon_skills[offensive_stats]:
                 continue
             item_name = _resolved_equipment_name(weapon_row["character_item"])
             weapon_row = {**weapon_row, "item_name": item_name}
@@ -6040,11 +6065,7 @@ def _build_skill_rows(
         return context_rows
 
     skill_rows: list[dict] = []
-    character_skills = list(
-        character.characterskill_set
-        .select_related("skill", "skill__attribute", "skill__category")
-        .order_by("skill__name", "specification", "id")
-    )
+    character_skills = _character_skill_entries(character)
     skills_by_id = {
         skill.id: skill
         for skill in Skill.objects.select_related("category", "attribute")
@@ -6073,6 +6094,7 @@ def _build_skill_rows(
             return False
         return specification.casefold() in _modifier_skill_specification_keys(character_skill.skill)
 
+    weapon_skills = {}
     equipped_weapon_rows = engine.equipped_weapon_rows()
     equipped_shield_rows = engine.equipped_shield_rows()
 
@@ -6192,6 +6214,7 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
         .select_related("trait", "specification_option")
         .prefetch_related(
             "trait__specification_options", "choices__selected_content_type",
+            "trait__choice_definitions", "choices__definition",
         )
         .order_by("trait__trait_type", "trait__name")
     )
@@ -6442,6 +6465,7 @@ def _build_ranked_character_name(character_name, trait_rows):
     return f"{character_name}, {suffix}"
 
 
+@sheet_input()
 def _race_item_ids() -> set[int]:
     """Return item ids that are reserved as race-starting equipment definitions."""
     return set(RaceStartingItem.objects.filter(
@@ -6534,6 +6558,26 @@ def _build_inventory_rows(
             "item_runes__rune",
             "transfers__recipient",
             "permission_grants",
+            "effect_identifications",
+            "disclosures",
+            "identification_state",
+            "item__alchemicalbrewstats",
+            "item__owninventorystat",
+            "item__magicitemstats",
+            Prefetch(
+                "item__semantic_effects",
+                queryset=ItemSemanticEffect.objects.filter(
+                    active_flag=True,
+                ).only("pk", "item_id"),
+                to_attr="active_effect_ids_for_display",
+            ),
+            Prefetch(
+                "semantic_effects",
+                queryset=CharacterItemSemanticEffect.objects.filter(
+                    active_flag=True,
+                ).only("pk", "character_item_id"),
+                to_attr="active_effect_ids_for_display",
+            ),
         )
     )
 
@@ -6541,6 +6585,10 @@ def _build_inventory_rows(
         key=lambda entry: ItemEngine(entry).get_name().lower()
     )
 
+    if is_loading_sheet():
+        for entry in inventory_items:
+            if entry.owner_id == character.pk:
+                entry.owner = _inventory_owner(entry)
     modifiers_by_character_item_id = _load_character_item_modifier_payloads(
         inventory_items,
         include_unidentified=sl_effect_group_id is not None,
@@ -6553,8 +6601,6 @@ def _build_inventory_rows(
     )
 
     for character_item in inventory_items:
-        if is_loading_sheet() and character_item.owner_id == character.pk:
-            character_item.owner = _inventory_owner(character_item)
         item = character_item.effective_item
         pending_transfer = pending_transfer_for_item(character_item)
 
@@ -6616,9 +6662,7 @@ def _build_inventory_rows(
         )
 
         item_name = display.name
-        quality = quality_payload(
-            item_engine.get_effective_quality()
-        )
+        quality = quality_payload(item_engine.get_effective_quality_obj())
 
         stored_modifier_payloads = modifiers_by_character_item_id.get(
             character_item.id,
@@ -8396,7 +8440,8 @@ def _build_shop_item_groups() -> list[dict]:
     race_item_ids = _race_item_ids()
     buyable_items = (
         Item.objects
-        .filter(catalog_group__isnull=True)
+        .filter(catalog_group__isnull=True, not_buyable=False)
+        .exclude(pk__in=race_item_ids)
         .select_related(
             "item_type",
             "subtype",
@@ -8412,16 +8457,10 @@ def _build_shop_item_groups() -> list[dict]:
             Prefetch(
                 "weapon_stats", queryset=WeaponStats.objects.order_by("id"),
             ),
-            "weapon_stats__damage_source",
-            "weapon_stats__weapon_type",
-            "weapon_stats__skills",
-            "weapon_stats__flags",
         )
         .order_by("item_type__slug", "name")
     )
     for item in buyable_items:
-        if item.id in race_item_ids or item.not_buyable:
-            continue
         item_engine = ItemEngine(item)
         quality = quality_payload(item_engine.get_effective_quality_obj())
         stats_payload: dict[str, object] = {
@@ -8432,18 +8471,6 @@ def _build_shop_item_groups() -> list[dict]:
         }
         weapon_stats = next(iter(item.weapon_stats.all()), None)
 
-        if weapon_stats is not None:
-            stats_payload.update(
-                {
-                    "damage_dice_amount": weapon_stats.damage_dice_amount,
-                    "damage_dice_faces": weapon_stats.damage_dice_faces,
-                    "damage_flat_bonus": weapon_stats.damage_flat_bonus,
-                    "damage_flat_operator": weapon_stats.damage_flat_operator,
-                    "h2_dice_amount": weapon_stats.h2_dice_amount,
-                    "h2_dice_faces": weapon_stats.h2_dice_faces,
-                    # Rest unverändert
-                }
-            )
         if weapon_stats is not None:
             stats_payload.update(
                 {
@@ -8554,7 +8581,9 @@ def _build_shop_sell_item_groups(character: Character) -> list[dict]:
             "item__default_quality", "item__material__quality_overwrite",
             "quality",
             "original_owner_character",
+            "item_type_override",
         )
+        .prefetch_related("transfers")
         .order_by(
             "item__item_type__slug", "item__name", "quality", "id",
         )
@@ -8606,6 +8635,7 @@ def _build_lesson_context(
     *,
     engine: CharacterEngine,
     read_only: bool = False,
+    include_catalog=True,
 ) -> dict[str, object]:
     """Build learning rows and the learned-lesson character-sheet panel."""
     entries = {
@@ -8614,8 +8644,12 @@ def _build_lesson_context(
         .select_related("lesson")
     }
     lessons = lesson_queryset()
-    lesson_context = LessonRequirementContext.from_character(
-        character, engine=engine)
+    if not include_catalog:
+        lessons = lessons.filter(pk__in=entries)
+    lesson_context = (
+        LessonRequirementContext.from_character(character, engine=engine)
+        if include_catalog else None
+    )
     learning_groups: OrderedDict[str, list[dict[str, object]]] = OrderedDict()
     panel_groups: OrderedDict[int, dict[str, object]] = OrderedDict()
     for lesson in lessons:
@@ -8810,10 +8844,7 @@ def _build_learning_rows(
         ).prefetch_related("choices__definition")
     )
     character_trait_entries = {
-        entry.trait_id: entry
-        for entry in CharacterTrait.objects.filter(owner=character).select_related(
-            "trait", "specification_option"
-        ).prefetch_related("choices")
+        entry.trait_id: entry for entry in character_trait_instances
     }
     magic_engine = character.get_magic_engine()
     base_attributes = engine._attributes_map
@@ -10223,6 +10254,187 @@ def build_fame_partial_context(character: Character) -> dict[str, object]:
     }
 
 
+def build_wallet_context(character):
+    gold, silver, copper = character.engine.km_to_coins()
+    return {
+        "character": character,
+        "wallet_total_ks": format_thousands(character.money),
+        "wallet_gold_display": format_thousands(gold),
+        "wallet_silver_display": format_thousands(silver),
+        "wallet_copper_display": format_thousands(copper),
+    }
+
+
+def build_trade_context(character, *, include_load):
+    """Refresh a trade affecting inventory, balance and carried weight."""
+    context = build_inventory_partial_context(character)
+    context["carry_load"]["penalty"] = character.engine.carry_penalty("load")
+    if include_load:
+        context.update(build_skill_visibility_context(character))
+    context.update({
+        **build_wallet_context(character),
+        "shop_sell_item_groups": _build_shop_sell_item_groups(character),
+    })
+    return context
+
+
+def build_shop_panel_context(character):
+    """Share editor choices with the inventory and defer the two catalogs."""
+    shop_quality_choices = [
+        {
+            "value": quality.code,
+            "label": quality.name,
+            "color": quality.hex_color,
+            "price_multiplier": str(quality.price_multiplier),
+            "is_default": quality.is_default,
+            "excluded_from_shop": quality.excluded_from_shop,
+        }
+        for quality in Quality.objects.all()
+    ]
+
+    return {
+        "character": character,
+        # Sheet refreshes do not render the shop. Build its catalogs only when
+        # a template actually uses them, and keep the result for this context.
+        "shop_item_groups": SimpleLazyObject(_build_shop_item_groups),
+        "shop_sell_item_groups": SimpleLazyObject(
+            lambda: _build_shop_sell_item_groups(character)
+        ),
+        "shop_quality_choices": shop_quality_choices,
+        "shop_item_form_type_choices": Item.type_choices(
+            active_only=True, form_order=True,
+        ),
+        "shop_damage_type_choices": DAMAGE_TYPE_CHOICES,
+        "shop_size_class_choices": GK_CHOICES,
+        "shop_size_class_options": _size_class_options(),
+        "shop_damage_source_choices": DamageSource.objects.order_by("name"),
+        "shop_weapon_maneuver_attribute_choices": (
+            WEAPON_MANEUVER_ATTRIBUTE_CHOICES
+        ),
+        "shop_weapon_type_choices": [
+            ("", "Nicht festgelegt"),
+            *WeaponType.objects.order_by("sort_order", "name").values_list(
+                "slug", "name",
+            ),
+        ],
+        "shop_modifier_target_kind_choices": [
+            ("trait", "Trait vergeben / erhöhen"),
+            (TEXT_TARGET_KIND, "Text"),
+            ("spell_focus", "Fokus"),
+            ("school_level", "Erlernte Schulstufen"),
+            ("school_level_grant", "Schulstufen"),
+            (RULE_FLAG_TARGET_KIND, "Regel aktivieren"),
+            ("attribute", "Attribut"),
+            ("stat", "Abgeleiteter Wert"),
+            ("combat", "Kampf / Waffe"),
+            ("wound_stage", "Wundstufe einfügen"),
+            (ARTIFACT_RANK, "Artefaktrang"),
+            ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
+            ("movement", "Bewegung"),
+            ("skill", "Einzelne Fertigkeit"),
+            ("category", "Fertigkeitskategorie"),
+            ("specialization", "Spezialisierung"),
+        ],
+        "item_modifier_target_kind_choices": [
+            ("trait", "Trait vergeben / erhöhen"),
+            (TEXT_TARGET_KIND, "Text"),
+            ("counter", "Zähler"),
+            ("spell_focus", "Fokus"),
+            ("school_level", "Erlernte Schulstufen"),
+            ("school_level_grant", "Schulstufen"),
+            (RULE_FLAG_TARGET_KIND, "Regel aktivieren"),
+            ("attribute", "Attribut"),
+            ("stat", "Abgeleiteter Wert"),
+            ("combat", "Kampf / Waffe"),
+            ("wound_stage", "Wundstufe einfügen"),
+            (ARTIFACT_RANK, "Artefaktrang"),
+            ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
+            ("movement", "Bewegung"),
+            ("skill", "Einzelne Fertigkeit"),
+            ("category", "Fertigkeitskategorie"),
+            ("weapon_maneuver", "Bonus/Malus auf Man\u00f6ver"),
+            ("weapon_damage", "Bonus/Malus auf Schaden"),
+            ("weapon_damage_dice", "+ X W10"),
+            (
+                WEAPON_MANEUVER_DAMAGE,
+                "Bonus/Malus auf Man\u00f6ver und Schaden",
+            ),
+            (WEAPON_MASTERY_BONUS, WEAPON_MASTERY_EFFECT_DESCRIPTION),
+            ("specialization", "Spezialisierung"),
+        ],
+        "shop_modifier_attribute_choices": ATTRIBUTE_ORDER,
+        "shop_modifier_stat_choices": STAT_SLUG_CHOICES,
+        "shop_modifier_movement_choices": (
+            SHOP_MODIFIER_MOVEMENT_TARGET_CHOICES
+        ),
+        "shop_modifier_rule_flag_choices": RULE_FLAG_CHOICES,
+        "shop_modifier_skill_choices": Skill.objects.select_related(
+            "category",
+        ).order_by("name"),
+        "shop_modifier_skill_category_choices": (
+            SkillCategory.objects.order_by("name")
+        ),
+        "shop_modifier_item_choices": Item.objects.order_by("name"),
+        "shop_modifier_item_category_choices": [
+            (value, label)
+            for value, label in Item.type_choices(active_only=True)
+        ],
+        "shop_modifier_specialization_choices": (
+            Specialization.objects.order_by("name")
+        ),
+        "shop_modifier_race_choices": Race.objects.order_by("name"),
+        "shop_modifier_school_choices": School.objects.order_by("name"),
+        "shop_runes": Rune.objects.order_by("name"),
+    }
+
+
+def _add_creature_choices(context, cards):
+    choices = build_creature_choice_progression_context(cards)
+    if not choices["learn_choice_rows"]:
+        return
+    pending = context["learn_pending_decisions"]
+    pending.extend(choices["learn_pending_decisions"])
+    context["learn_has_pending_choices"] = bool(pending)
+    if "learn_choice_rows" in context:
+        rows = choices["learn_choice_rows"]
+        context["learn_choice_rows"].extend(rows)
+        context["learn_choice_groups"].append({
+            "name": "Kreaturen", "rows": rows,
+        })
+        context["learn_choice_count"] = len(context["learn_choice_rows"])
+        context["learn_pending_choice_count"] = len(pending)
+
+
+def build_learning_panel_context(character):
+    """Load the catalog using the same purchased levels as the sheet."""
+    from charsheet.engine.vampire_engine import VampireRules
+
+    engine = character.engine
+    base = CharacterEngine(character)
+    context = _build_learning_rows(
+        character, engine.attributes(), _character_skill_entries(character),
+        engine._languages_map.values(),
+        {pk: entry.level for pk, entry in engine._school_entries.items()},
+        engine=base,
+    )
+    context.update(_build_lesson_context(character, engine=base))
+    context.update(build_learning_progression_context(
+        character, engine=base,
+        synchronize=bool(engine.runtime_attribute_adjustments),
+    ))
+    cards = CharacterCreature.objects.filter(
+        owner=character, active=True,
+    ).filter(
+        Q(source_binding__isnull=False) | ~Q(semantic_effect_key=""),
+    ).select_related("creature", "quality", "source_binding").order_by(
+        "name_override", "creature__name", "id",
+    )
+    _add_creature_choices(context, cards)
+    context["character"] = character
+    context["is_vampire"] = VampireRules(character).is_vampire()
+    return context
+
+
 def build_character_sheet_context(
     character: Character,
     *,
@@ -10415,11 +10627,21 @@ def build_character_sheet_context(
         engine=base_engine,
         synchronize=not read_only,
     ) if include_learning_catalog else {}
-    lesson_context = _build_lesson_context(character, engine=base_engine, read_only=read_only)
+    lesson_context = _build_lesson_context(
+        character, engine=base_engine, read_only=read_only,
+        include_catalog=include_learning_catalog,
+    )
+    # The catalog has already synchronized magic. Temporary adjustments
+    # can change the engine used for the subsequent progression decisions.
+    catalog_synced = (
+        include_learning_catalog and is_loading_sheet()
+        and not engine.runtime_attribute_adjustments
+    )
     learning_progression_context = build_learning_progression_context(
         character,
         engine=base_engine,
-        synchronize=not read_only,
+        synchronize=not read_only and not catalog_synced,
+        pending_only=not include_learning_catalog,
     )
 
     spell_panel_data = magic_engine.get_spell_panel_data()
@@ -10759,18 +10981,6 @@ def build_character_sheet_context(
     minimum_strength_tooltip = _build_minimum_strength_tooltip(engine)
     carry_toggle_tooltip = _build_carry_load_tooltip(carry_state, active=False)
     carry_toggle_tooltip_active = _build_carry_load_tooltip(carry_state, active=True)
-    shop_quality_choices = [
-        {
-            "value": quality.code,
-            "label": quality.name,
-            "color": quality.hex_color,
-            "price_multiplier": str(quality.price_multiplier),
-            "is_default": quality.is_default,
-            "excluded_from_shop": quality.excluded_from_shop,
-        }
-        for quality in Quality.objects.all()
-    ]
-
     manual_personal_fame_point = max(
         0,
         int(character.personal_fame_point) + int(engine.resolve_resource("personal_fame_point")),
@@ -10890,7 +11100,8 @@ def build_character_sheet_context(
                 }
             )
             continue
-        card_context = CreatureEngine(card).card_context()
+        card_engine = CreatureEngine(card)
+        card_context = card_engine.card_context()
         card_context["adjust_damage_url"] = reverse("adjust_creature_damage", kwargs={"pk": card.pk})
         card_context["training_update_url"] = reverse("update_character_creature_training", kwargs={"pk": card.pk})
         card_context["swarm_update_url"] = reverse("update_character_creature_swarm", kwargs={"pk": card.pk})
@@ -10918,7 +11129,9 @@ def build_character_sheet_context(
         mini_context.pop("reset_choice_url", None)
         mini_context.pop("swarm_update_url", None)
         mini_context.pop("creation_choice", None)
-        training_context = build_creature_card_training_context(card)
+        training_context = build_creature_card_training_context(
+            card, engine=card_engine,
+        )
         creature_card_contexts.append({"card": card, "context": card_context, "mini_context": mini_context, "training_context": training_context})
         character_creature_card_rows.append(
             {
@@ -10931,20 +11144,7 @@ def build_character_sheet_context(
                 ),
             }
         )
-    creature_choice_context = build_creature_choice_progression_context(active_creature_cards)
-    if creature_choice_context["learn_choice_rows"]:
-        learning_progression_context["learn_choice_rows"].extend(creature_choice_context["learn_choice_rows"])
-        learning_progression_context["learn_pending_decisions"].extend(creature_choice_context["learn_pending_decisions"])
-        learning_progression_context["learn_choice_groups"].append(
-            {"name": "Kreaturen", "rows": creature_choice_context["learn_choice_rows"]}
-        )
-        learning_progression_context["learn_choice_count"] = len(learning_progression_context["learn_choice_rows"])
-        learning_progression_context["learn_pending_choice_count"] = len(
-            learning_progression_context["learn_pending_decisions"]
-        )
-        learning_progression_context["learn_has_pending_choices"] = bool(
-            learning_progression_context["learn_pending_decisions"]
-        )
+    _add_creature_choices(learning_progression_context, active_creature_cards)
 
     if read_only:
         divine_card_editable = False
@@ -11237,82 +11437,7 @@ def build_character_sheet_context(
         "size_class_adjustment": int(engine.runtime_attribute_adjustments.get("GK", 0)),
         "movement_ground": movement_ground,
         "language_rows": language_rows,
-        # Sheet refreshes do not render the shop. Build its catalogs only when
-        # a template actually uses them, and keep the result for this context.
-        "shop_item_groups": SimpleLazyObject(_build_shop_item_groups),
-        "shop_sell_item_groups": SimpleLazyObject(
-            lambda: _build_shop_sell_item_groups(character)
-        ),
-        "shop_quality_choices": shop_quality_choices,
-        "shop_item_form_type_choices": Item.type_choices(
-            active_only=True, form_order=True,
-        ),
-        "shop_damage_type_choices": DAMAGE_TYPE_CHOICES,
-        "shop_size_class_choices": GK_CHOICES,
-        "shop_size_class_options": _size_class_options(),
-        "shop_damage_source_choices": DamageSource.objects.order_by("name"),
-        "shop_weapon_maneuver_attribute_choices": WEAPON_MANEUVER_ATTRIBUTE_CHOICES,
-        "shop_weapon_type_choices": [
-            ("", "Nicht festgelegt"),
-            *[(weapon_type.slug, weapon_type.name) for weapon_type in WeaponType.objects.order_by("sort_order", "name")],
-        ],
-        "shop_modifier_target_kind_choices": [
-            ("trait", "Trait vergeben / erhöhen"),
-            (TEXT_TARGET_KIND, "Text"),
-            ("spell_focus", "Fokus"),
-            ("school_level", "Erlernte Schulstufen"),
-            ("school_level_grant", "Schulstufen"),
-            (RULE_FLAG_TARGET_KIND, "Regel aktivieren"),
-            ("attribute", "Attribut"),
-            ("stat", "Abgeleiteter Wert"),
-            ("combat", "Kampf / Waffe"),
-            ("wound_stage", "Wundstufe einfügen"),
-            (ARTIFACT_RANK, "Artefaktrang"),
-            ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
-            ("movement", "Bewegung"),
-            ("skill", "Einzelne Fertigkeit"),
-            ("category", "Fertigkeitskategorie"),
-            ("specialization", "Spezialisierung"),
-        ],
-        "item_modifier_target_kind_choices": [
-            ("trait", "Trait vergeben / erhöhen"),
-            (TEXT_TARGET_KIND, "Text"),
-            ("counter", "Zähler"),
-            ("spell_focus", "Fokus"),
-            ("school_level", "Erlernte Schulstufen"),
-            ("school_level_grant", "Schulstufen"),
-            (RULE_FLAG_TARGET_KIND, "Regel aktivieren"),
-            ("attribute", "Attribut"),
-            ("stat", "Abgeleiteter Wert"),
-            ("combat", "Kampf / Waffe"),
-            ("wound_stage", "Wundstufe einfügen"),
-            (ARTIFACT_RANK, "Artefaktrang"),
-            ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
-            ("movement", "Bewegung"),
-            ("skill", "Einzelne Fertigkeit"),
-            ("category", "Fertigkeitskategorie"),
-            ("weapon_maneuver", "Bonus/Malus auf Man\u00f6ver"),
-            ("weapon_damage", "Bonus/Malus auf Schaden"),
-            ("weapon_damage_dice", "+ X W10"),
-            (WEAPON_MANEUVER_DAMAGE, "Bonus/Malus auf Man\u00f6ver und Schaden"),
-            (WEAPON_MASTERY_BONUS, WEAPON_MASTERY_EFFECT_DESCRIPTION),
-            ("specialization", "Spezialisierung"),
-        ],
-        "shop_modifier_attribute_choices": ATTRIBUTE_ORDER,
-        "shop_modifier_stat_choices": STAT_SLUG_CHOICES,
-        "shop_modifier_movement_choices": SHOP_MODIFIER_MOVEMENT_TARGET_CHOICES,
-        "shop_modifier_rule_flag_choices": RULE_FLAG_CHOICES,
-        "shop_modifier_skill_choices": Skill.objects.select_related("category").order_by("name"),
-        "shop_modifier_skill_category_choices": SkillCategory.objects.order_by("name"),
-        "shop_modifier_item_choices": Item.objects.order_by("name"),
-        "shop_modifier_item_category_choices": [
-            (value, label)
-            for value, label in Item.type_choices(active_only=True)
-        ],
-        "shop_modifier_specialization_choices": Specialization.objects.order_by("name"),
-        "shop_modifier_race_choices": Race.objects.order_by("name"),
-        "shop_modifier_school_choices": School.objects.order_by("name"),
-        "shop_runes": Rune.objects.order_by("name"),
+        **build_shop_panel_context(character),
         "weapon_mastery_arcana_panel": weapon_mastery_arcana_panel,
         "daemonic_power_panel": daemonic_power_panel,
         "spell_panel_enabled": bool(spell_panel_data["spell_panel_enabled"]),

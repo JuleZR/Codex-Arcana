@@ -887,8 +887,8 @@ class TraitSemanticEffect(models.Model):
         if self.pk:
             metadata["semantic_effect_key"] = f"trait_effect:{self.pk}"
             metadata["semantic_effect_label"] = self.trait.name
-            condition_school_ids = list(
-                self.condition_schools.values_list("pk", flat=True)
+            condition_school_ids = sorted(
+                school.pk for school in self.condition_schools.all()
             )
             if condition_school_ids:
                 metadata["condition_school_ids"] = condition_school_ids

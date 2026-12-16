@@ -26,6 +26,7 @@ from charsheet.engine.creature_power import (
     SIZE_MODIFIERS,
 )
 from charsheet.models import Attribute, CreaturePowerRule
+from charsheet.sheet_loading import sheet_input
 from charsheet.creature_survival import skill_prices
 from charsheet.creature_abilities import (
     SOURCE_FIELDS,
@@ -610,41 +611,41 @@ def card_creation_context(engine):
 
     creature = engine._swarm_template
     pk = getattr(creature, "pk", None)
-    power = template_power(creature) if pk else None
-    if engine._uses_kraftbestie_rules() or engine.swarm_mode():
-        power = None
+    power = (
+        template_power(creature)
+        if pk and not engine._uses_kraftbestie_rules()
+        and not engine.swarm_mode()
+        else None
+    )
     if power and power.complete and engine.instance:
         baseline = CreatureEngine(creature)
-        if engine._uses_kraftbestie_rules() or engine.swarm_mode():
+        methods = (
+            "size_class",
+            "size_modifier",
+            "initiative",
+            "vw",
+            "sr",
+            "gw",
+            "wound_rows",
+            "movement",
+            "attacks",
+            "skills",
+            "traits",
+            "special_skills",
+            "kp",
+            "potential",
+            "armor_totals",
+        )
+        if any(
+            getattr(engine, key)() != getattr(baseline, key)()
+            for key in methods
+        ):
             power = None
-        else:
-            methods = (
-                "size_class",
-                "size_modifier",
-                "initiative",
-                "vw",
-                "sr",
-                "gw",
-                "wound_rows",
-                "movement",
-                "attacks",
-                "skills",
-                "traits",
-                "special_skills",
-                "kp",
-                "potential",
-                "armor_totals",
-            )
-            if any(
-                getattr(engine, key)() != getattr(baseline, key)()
-                for key in methods
-            ):
-                power = None
-            elif any(
-                engine.attribute_mod(code) != baseline.attribute_mod(code)
-                for code in ATTRIBUTE_CODES
-            ):
-                power = None
+        elif any(
+            engine.attribute_mod(code) != baseline.attribute_mod(code)
+            for code in ATTRIBUTE_CODES
+        ):
+            power = None
     context = {
         "power": power.total.normalize() if power and power.complete else None,
     }
@@ -667,6 +668,7 @@ def card_creation_context(engine):
     return context
 
 
+@sheet_input()
 def template_power(creature, rules=None):
     creation = creation_for(creature)
     if rules is None:
@@ -699,7 +701,9 @@ def template_power(creature, rules=None):
             }
             for row in creature.attacks.all()
         ]
-        skill_rows = list(creature.skills.all())
+        skill_rows = list(creature.skills.select_related(
+            "skill__attribute", "skill__category",
+        ))
         eligible, prices = skill_prices(
             creature,
             skill_rows,

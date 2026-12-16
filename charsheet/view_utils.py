@@ -8,6 +8,7 @@ import math
 from charsheet.constants import QUALITY_CHOICES, QUALITY_COLOR_MAP
 from charsheet.engine import ItemEngine
 from charsheet.models import Quality
+from charsheet.sheet_loading import sheet_input
 
 
 QUALITY_LABELS = dict(QUALITY_CHOICES)
@@ -18,14 +19,9 @@ def format_infinite_number(value):
     return "∞" if math.isinf(value) else value
 
 
-def _quality_model_payload(code: str) -> tuple[str, str] | None:
-    try:
-        quality = Quality.objects.only("name", "hex_color").filter(pk=code).first()
-    except Exception:
-        return None
-    if quality is None:
-        return None
-    return quality.name, quality.hex_color
+@sheet_input()
+def _display_quality(code):
+    return Quality.resolve(code, use_default=True)
 
 
 def format_modifier(value: int) -> str:
@@ -58,11 +54,10 @@ def format_compact_number(value) -> str:
 
 def quality_payload(quality: str | None) -> dict[str, str]:
     """Return normalized quality metadata for templates and JSON responses."""
+    if not hasattr(quality, "name"):
+        quality = _display_quality(quality)
     resolved_quality = ItemEngine.normalize_quality(quality)
-    model_payload = None if hasattr(quality, "name") else _quality_model_payload(resolved_quality)
-    model_label = None if model_payload is None else model_payload[0]
-    model_color = None if model_payload is None else model_payload[1]
-    color = getattr(quality, "hex_color", model_color)
+    color = getattr(quality, "hex_color", None)
     if color is None:
         color = QUALITY_COLOR_MAP.get(
             resolved_quality,
@@ -71,7 +66,6 @@ def quality_payload(quality: str | None) -> dict[str, str]:
     return {
         "value": resolved_quality,
         "label": getattr(quality, "name", None)
-        or model_label
         or QUALITY_LABELS.get(resolved_quality, QUALITY_LABELS[ItemEngine.normalize_quality(None)]),
         "color": color,
     }

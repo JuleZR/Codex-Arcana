@@ -135,8 +135,8 @@ class SemanticEffectFields(models.Model):
 
         metadata = dict(self.metadata or {})
         if self.pk:
-            skill_slugs = list(
-                self.target_skills.values_list("slug", flat=True)
+            skill_slugs = sorted(
+                skill.slug for skill in self.target_skills.all()
             )
             if skill_slugs:
                 metadata["target_skill_slugs"] = skill_slugs

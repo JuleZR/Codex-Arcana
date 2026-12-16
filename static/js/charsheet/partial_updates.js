@@ -172,7 +172,7 @@ export function applySheetPartials(payload) {
   });
 
   document.dispatchEvent(new CustomEvent("charsheet:partials-applied", {
-    detail: { targets: updatedTargets },
+    detail: { targets: updatedTargets, includesLearning: Boolean(payload?.learningPanelHtml) },
   }));
 
   return updatedTargets;

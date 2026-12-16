@@ -34,7 +34,8 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.debug import (
     sensitive_post_parameters,
     sensitive_variables,
@@ -210,6 +211,10 @@ from .sheet_loading import clear_sheet_inputs, loading_sheet
 from .sheet_context import (
     _divine_entity_card_kind_label,
     build_character_sheet_context,
+    build_learning_panel_context,
+    build_shop_panel_context,
+    build_trade_context,
+    build_wallet_context,
     build_creature_card_training_context,
     build_fame_partial_context,
     build_inventory_partial_context,
@@ -1753,6 +1758,7 @@ def _is_partial_request(request) -> bool:
     )
 
 
+@loading_sheet()
 def _build_sheet_context_for_request(
     request,
     character: Character,
@@ -1761,7 +1767,7 @@ def _build_sheet_context_for_request(
     skip_magic_sync: bool = False,
     read_only: bool = False,
     sl_effect_group_id: int | None = None,
-    include_learning_catalog: bool = True,
+    include_learning_catalog: bool = False,
 ) -> dict[str, object]:
     """Build the full sheet context including request-specific dice settings."""
     if not read_only:
@@ -1912,9 +1918,18 @@ def _sheet_partials_response(
     include_learning_catalog: bool = True,
 ) -> JsonResponse:
     """Render one or more server-truth sheet partials for targeted DOM replacement."""
-    context = _build_sheet_context_for_request(
-        request, character, include_learning_catalog=include_learning_catalog,
-    )
+    if partial_keys == ("wallet_panel",):
+        context = build_wallet_context(character)
+        context["open_item_transfer_count"] = ItemTransfer.objects.filter(
+            recipient=character, status=ItemTransfer.Status.PENDING,
+        ).count()
+    else:
+        context = _build_sheet_context_for_request(
+            request, character,
+            include_learning_catalog=(
+                include_learning_catalog and "learning_budget" in partial_keys
+            ),
+        )
     partials = _render_sheet_partials(request, context, partial_keys)
     return JsonResponse(
         {
@@ -1926,6 +1941,7 @@ def _sheet_partials_response(
     )
 
 
+@loading_sheet()
 def _skill_visibility_response(request, character: Character) -> JsonResponse:
     """Refresh only the skill list and visibility manager after a toggle."""
     character.get_engine(
@@ -2538,17 +2554,42 @@ def character_sheet(request, character_id: int):
     character = _owned_character_or_404(request, character_id)
     character.last_opened_at = timezone.now()
     character.save(update_fields=["last_opened_at"])
-    with loading_sheet(enabled=request.method == "GET"):
-        context = _build_sheet_context_for_request(
-            request,
-            character,
-            close_learn_window_once=bool(
-                request.session.pop("close_learn_window_once", False)
-            ),
-        )
+    context = _build_sheet_context_for_request(
+        request, character,
+        close_learn_window_once=bool(
+            request.session.pop("close_learn_window_once", False)
+        ),
+    )
+    context["defer_sheet_windows"] = True
     context["sheet_external_refresh_signature"] = _character_external_sheet_signature(character)
 
     return render(request, "charsheet/charsheet.html", context)
+
+
+@login_required
+@require_GET
+@never_cache
+@loading_sheet()
+def character_sheet_window(request, character_id, panel):
+    """Render a requested owner window without rebuilding the sheet."""
+    character = _owned_character_or_404(request, character_id)
+    if panel in {"shop", "shop-sell"}:
+        expire_due_transfers()
+        context = build_shop_panel_context(character)
+        if panel == "shop-sell":
+            return render(
+                request, "charsheet/partials/_shop_sell_panel.html", context,
+            )
+    elif panel == "learning":
+        character.get_engine(
+            runtime_attribute_adjustments=_temporary_attribute_adjustments(
+                request, character.pk,
+            ),
+        )
+        context = build_learning_panel_context(character)
+    else:
+        raise Http404
+    return render(request, f"charsheet/partials/_{panel}_panel.html", context)
 
 
 @login_required
@@ -2561,7 +2602,9 @@ def character_sheet_external_refresh(request, character_id: int):
     refresh_scope = str(request.GET.get("scope") or "")
     if not force_refresh and str(request.GET.get("signature") or "") == signature:
         return JsonResponse({"ok": True, "changed": False, "signature": signature})
-    context = _build_sheet_context_for_request(request, character)
+    context = _build_sheet_context_for_request(
+        request, character, include_learning_catalog=include_learning,
+    )
     learning_panel_html = ""
     if include_learning:
         learning_panel_html = render_to_string(
@@ -8944,7 +8987,9 @@ def activate_character_lesson(request, character_id: int, lesson_id: int):
 
     if _is_partial_request(request):
         character.refresh_from_db()
-        context = _build_sheet_context_for_request(request, character)
+        context = _build_sheet_context_for_request(
+            request, character, include_learning_catalog=True,
+        )
         partials = []
         for key in (
             "damage_panel", "lesson_panel", "experience_panel",
@@ -9160,7 +9205,9 @@ def _shop_cart_partial_keys(character, payload, buy_key, sell_key):
             if isinstance(entry, dict) and str(entry.get(field, "")).isdigit()
         ]
 
-    bought_items = list(Item.objects.filter(pk__in=entry_ids(buy_key, "id")))
+    bought_items = list(Item.objects.filter(
+        pk__in=entry_ids(buy_key, "id"),
+    ).select_related("item_type"))
     sold_items = list(CharacterItem.objects.filter(
         owner=character,
         pk__in=entry_ids(sell_key, "character_item_id"),
@@ -9202,13 +9249,25 @@ def _shop_cart_partial_keys(character, payload, buy_key, sell_key):
     return tuple(keys)
 
 
+@loading_sheet()
 def _add_shop_cart_partials(
     request, character, response_payload, partial_keys,
 ):
-    context = _build_sheet_context_for_request(
-        request, character,
-        include_learning_catalog="learning_budget" in partial_keys,
-    )
+    if set(partial_keys) <= {
+        "inventory_panel", "wallet_panel", "shop_sell_panel", "load_panel",
+    }:
+        expire_due_transfers()
+        _engine_after_unwieldable_weapon_cleanup(
+            character, _temporary_attribute_adjustments(request, character.pk),
+        )
+        context = build_trade_context(
+            character, include_load="load_panel" in partial_keys,
+        )
+    else:
+        context = _build_sheet_context_for_request(
+            request, character,
+            include_learning_catalog="learning_budget" in partial_keys,
+        )
     response_payload["partials"] = _render_sheet_partials(
         request, context, partial_keys,
     )

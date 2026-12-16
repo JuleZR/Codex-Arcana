@@ -332,6 +332,11 @@ urlpatterns = [
     path("character/<int:character_id>/",
          views.character_sheet, name="character_sheet"),
     path(
+        "character/<int:character_id>/window/<slug:panel>/",
+        views.character_sheet_window,
+        name="character_sheet_window",
+    ),
+    path(
         "character/<int:character_id>/external-refresh/",
         views.character_sheet_external_refresh,
         name="character_sheet_external_refresh",

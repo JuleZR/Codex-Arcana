@@ -6,6 +6,8 @@ from functools import cached_property
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
 
+from charsheet.sheet_loading import sheet_input
+
 from charsheet.constants import (
     ATTR_GE,
     ATTR_ST,
@@ -1067,7 +1069,9 @@ class ItemEngine:
         total_weight = Decimal("0")
         character_items = CharacterItem.objects.filter(owner=character).exclude(
             transfers__status="pending"
-        ).select_related("item").distinct()
+        ).select_related(
+            "item__item_type", "item_type_override", "item__material",
+        ).distinct()
         for character_item in character_items:
             if not include_stored and character_item.stored:
                 continue
@@ -1077,6 +1081,7 @@ class ItemEngine:
         return total_weight
 
     @classmethod
+    @sheet_input()
     def active_inventory_weight_for_character(cls, character) -> Decimal:
         """Return carried weight excluding worn armor, shields and clothing."""
         worn_equipment = CharacterItem.type_filter(
@@ -1087,7 +1092,9 @@ class ItemEngine:
             .exclude(inventory_container__stored=True)
             .exclude(transfers__status="pending")
             .exclude(Q(equipped=True) & worn_equipment)
-            .select_related("item")
+            .select_related(
+                "item__item_type", "item_type_override", "item__material",
+            )
             .distinct()
         )
         return sum(

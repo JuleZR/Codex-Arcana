@@ -123,8 +123,14 @@
       {% include "charsheet/partials/_character_windows.html" %}
       {% if not read_only %}
       {% include "charsheet/partials/_rune_retrofit_window.html" %}
+      {% if defer_sheet_windows %}
+      <template id="sheetShopLoader" data-url="{% url 'character_sheet_window' character.pk 'shop' %}" data-sell-url="{% url 'character_sheet_window' character.pk 'shop-sell' %}"></template>
+      <template id="sheetLearningLoader" data-url="{% url 'character_sheet_window' character.pk 'learning' %}" data-force-close="{{ close_learn_window_once|yesno:'1,0' }}"></template>
+      <div id="sheetWindowStatus" role="status" hidden style="position:fixed;top:1rem;left:50%;transform:translateX(-50%);z-index:2147483647;padding:.7rem 1rem;background:#30251d;color:#fff4d8;border-radius:.4rem"></div>
+      {% else %}
       {% include "charsheet/partials/_shop_panel.html" %}
       {% include "charsheet/partials/_learning_panel.html" %}
+      {% endif %}
       {% endif %}
       {% include "charsheet/partials/_diary_panel.html" %}
       {% comment %}{% include "charsheet/partials/_battle_calculator_window.html" %}{% endcomment %}
@@ -188,7 +194,7 @@
     {% endif %}
 
     <script defer src="{% static 'js/charsheet/condition_picker.js' %}?v=20261115-focus-bindings2"></script>
-    <script type="module" src="{% static 'js/charsheet/bootstrap.js' %}?v=20261122-template-filter"></script>
+    <script type="module" src="{% static 'js/charsheet/bootstrap.js' %}?v=20261216-windows"></script>
     <script type="module" src="{% static 'js/charsheet_diary.js' %}?v=20261009-journal-page-targets"></script>
     {% if read_only %}
     <script>

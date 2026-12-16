@@ -121,6 +121,31 @@ def _sheet_character(engine):
     return getattr(engine.character_engine, "character", None)
 
 
+@sheet_input()
+def _item_magic_active(character, item_id):
+    return CharacterItem.objects.filter(
+        CharacterItem.magic_effects_active_filter(),
+        pk=item_id, owner=character,
+    ).exists()
+
+
+@sheet_input()
+def _purchased_trait_entries(character):
+    return list(
+        character.charactertrait_set.select_related("trait")
+        .prefetch_related("choices__definition")
+    )
+
+
+@sheet_input()
+def _power_ownerships(character):
+    return (
+        CharacterDaemonicPower.objects.filter(character=character)
+        .select_related("power", "granting_technique")
+        .order_by("granting_technique_id", "power_id", "id")
+    )
+
+
 @sheet_input(key=frozenset)
 def _trait_definitions(slugs):
     return Trait.objects.filter(slug__in=slugs).prefetch_related(
@@ -204,6 +229,7 @@ class ModifierEngine:
         return [effect.to_modifier() for effect in effects]
 
     @cached_property
+    @sheet_input(key=_sheet_character)
     def _active_divine_entity_semantic_modifiers(self) -> list[BaseModifier]:
         """Apply entity effects only while its clerical binding is active."""
         if self.character_engine is None:
@@ -223,6 +249,7 @@ class ModifierEngine:
         return [effect.to_modifier() for effect in effects]
 
     @cached_property
+    @sheet_input(key=_sheet_character)
     def _active_specialization_semantic_modifiers(self) -> list[BaseModifier]:
         """Build semantic modifiers from learned specializations."""
         if self.character_engine is None:
@@ -360,10 +387,9 @@ class ModifierEngine:
                 first_item_id_by_rune_id[rune.id] = item_rune.item_id
             elif first_item_id != item_rune.item_id:
                 continue
-            for effect in rune.semantic_effects.filter(active_flag=True).prefetch_related(
-                "condition_races",
-                "condition_schools",
-            ).order_by("sort_order", "id"):
+            for effect in rune.semantic_effects.all():
+                if not effect.active_flag:
+                    continue
                 modifier = effect.to_modifier()
                 scaling = dict(modifier.scaling)
                 mode = modifier.mode
@@ -409,7 +435,7 @@ class ModifierEngine:
                 item_id__in=item_ids,
                 active_flag=True,
             )
-            .select_related("item")
+            .select_related("item__item_type")
             .prefetch_related("condition_races", "condition_schools")
             .order_by("item_id", "sort_order", "id")
         )
@@ -417,7 +443,9 @@ class ModifierEngine:
             CharacterItemSemanticEffect.objects.filter(
                 character_item_id__in=character_item_ids,
             )
-            .select_related("character_item", "character_item__item")
+            .select_related(
+                "character_item__owner", "character_item__item__item_type",
+            )
             .prefetch_related("condition_races", "condition_schools")
             .order_by("character_item_id", "sort_order", "id")
         )
@@ -641,12 +669,7 @@ class ModifierEngine:
         if self.character_engine is None:
             return []
         active_power_ids: set[int] = set()
-        ownerships = (
-            CharacterDaemonicPower.objects.filter(character=self.character_engine.character)
-            .select_related("power", "granting_technique")
-            .order_by("granting_technique_id", "power_id", "id")
-        )
-        for ownership in ownerships:
+        for ownership in _power_ownerships(self.character_engine.character):
             technique = ownership.granting_technique
             if (
                 technique.granted_daemonic_power_tier_id != ownership.power.tier_id
@@ -774,10 +797,7 @@ class ModifierEngine:
         """Resolve temporary trait ranks without changing purchased traits."""
         if self._effective_trait_modifiers_cache is not None:
             return self._effective_trait_modifiers_cache
-        entries = list(
-            self.character_engine.character.charactertrait_set
-            .select_related("trait").prefetch_related("choices__definition")
-        )
+        entries = _purchased_trait_entries(self.character_engine.character)
         purchased = {}
         for entry in entries:
             slug = entry.trait.slug
@@ -1531,34 +1551,17 @@ class ModifierEngine:
         source_type = str(modifier.source_type or "").lower()
 
         if source_type == "characteritem":
-            try:
-                character_item_id = int(modifier.source_id)
-            except (TypeError, ValueError):
-                return False
+            source = modifier.source_id
+        elif source_type == "item":
+            source = (modifier.metadata or {}).get("character_item_id")
+        else:
+            return True
 
-            return CharacterItem.objects.filter(
-                CharacterItem.magic_effects_active_filter(),
-                pk=character_item_id,
-                owner=self.character_engine.character,
-            ).exists()
-
-        if source_type == "item":
-            character_item_id = (modifier.metadata or {}).get(
-                "character_item_id"
-            )
-
-            try:
-                character_item_id = int(character_item_id)
-            except (TypeError, ValueError):
-                return False
-
-            return CharacterItem.objects.filter(
-                CharacterItem.magic_effects_active_filter(),
-                pk=character_item_id,
-                owner=self.character_engine.character,
-            ).exists()
-
-        return True
+        try:
+            item_id = int(source)
+        except (TypeError, ValueError):
+            return False
+        return _item_magic_active(self.character_engine.character, item_id)
 
     def resolve_flags(
         self,

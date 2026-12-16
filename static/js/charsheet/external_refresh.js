@@ -177,6 +177,9 @@ export function initExternalSheetRefresh() {
     learningRefreshPending = Boolean(learning || learningRefreshPending);
     learning = learningRefreshPending;
     force = Boolean(force || learning);
+    if (learning && document.getElementById("sheetLearningLoader") && !document.getElementById("learnForm")) {
+      learningRefreshPending = learning = false;
+    }
     if (inFlight) {
       if (force || learning || scope) {
         queuedRefresh = {

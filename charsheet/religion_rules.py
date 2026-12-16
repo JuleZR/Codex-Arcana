@@ -129,13 +129,24 @@ def selected_divine_entity(character):
     return DivineEntity.objects.filter(name=religion_name).first()
 
 
-def divine_entities_for_school(school_id: int):
+def divine_entities_for_school(school_id: int, *, catalog=None):
     """Use a sole fixed deity, otherwise the school's allowed entity types."""
     from charsheet.models import DivineEntity, School
 
-    assigned_entities = DivineEntity.objects.filter(school_id=school_id)
-    if assigned_entities.count() == 1:
-        return assigned_entities.order_by("name")
+    if catalog is None:
+        assigned = DivineEntity.objects.filter(
+            school_id=school_id,
+        ).order_by("name")
+        count = assigned.count()
+    else:
+        school, entities = catalog
+        assigned = [e for e in entities if e.school_id == school_id]
+        count = len(assigned)
+    if count == 1:
+        return assigned
+    if catalog is not None:
+        allowed = {t.pk for t in school.allowed_divine_entity_types.all()}
+        return [e for e in entities if e.entity_type_id in allowed]
     school = School.objects.get(pk=school_id)
     allowed_types = school.allowed_divine_entity_types
     return DivineEntity.objects.filter(

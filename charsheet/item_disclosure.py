@@ -222,6 +222,7 @@ def _viewer_can_see_actual_item(viewer, character_item: CharacterItem) -> bool:
     return True
 
 
+@sheet_input()
 def item_identification_initialized(character_item: CharacterItem) -> bool:
     try:
         return bool(character_item.identification_state.initialized)
@@ -251,12 +252,27 @@ def relevant_item_effects(
 def identified_effect_id_sets(character_item: CharacterItem) -> tuple[set[int], set[int]]:
     """Return identified base and instance effect ids for display filtering."""
     if not item_identification_initialized(character_item):
+        if hasattr(character_item, "active_effect_ids_for_display"):
+            base = character_item.item.active_effect_ids_for_display
+            owned = character_item.active_effect_ids_for_display
+            return (
+                {row.pk for row in base}, {row.pk for row in owned},
+            )
         item_effects, character_item_effects = relevant_item_effects(character_item)
         return {effect.id for effect in item_effects}, {effect.id for effect in character_item_effects}
-    identifications = CharacterItemEffectIdentification.objects.filter(
-        character_item=character_item,
-        identified=True,
-    ).values_list("item_effect_id", "character_item_effect_id")
+    if "effect_identifications" in getattr(
+        character_item, "_prefetched_objects_cache", {},
+    ):
+        identifications = (
+            (row.item_effect_id, row.character_item_effect_id)
+            for row in character_item.effect_identifications.all()
+            if row.identified
+        )
+    else:
+        identifications = CharacterItemEffectIdentification.objects.filter(
+            character_item=character_item,
+            identified=True,
+        ).values_list("item_effect_id", "character_item_effect_id")
     item_effect_ids: set[int] = set()
     character_item_effect_ids: set[int] = set()
     for item_effect_id, character_item_effect_id in identifications:
@@ -267,6 +283,7 @@ def identified_effect_id_sets(character_item: CharacterItem) -> tuple[set[int], 
     return item_effect_ids, character_item_effect_ids
 
 
+@sheet_input()
 def is_character_item_effect_identified(
     character_item: CharacterItem,
     effect: ItemSemanticEffect | CharacterItemSemanticEffect,

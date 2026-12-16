@@ -2,7 +2,7 @@ import { escapeHtml, readInt } from "./utils.js?v=20260622a";
 import { renderTooltipMarkup } from "./tooltip.js?v=20261113-counter-preview2";
 
 // Presentation only: the cart controller owns costs, limits and submitted fields.
-export function initLearningChronicle(form, cartBody, controller) {
+export function initLearningChronicle(form, cartBody, controller, { refresh = true } = {}) {
   const inspector = form.querySelector("#learnInspector");
   const drawer = form.querySelector("#learnPlanDrawer");
   if (!inspector || !drawer || form.dataset.chronicleBound === "1") return;
@@ -430,8 +430,9 @@ export function initLearningChronicle(form, cartBody, controller) {
       if (!original) return;
       original.value = proxy.value;
       if ("checked" in original) original.checked = proxy.checked;
+      const inCart = cartBody.contains(original);
       original.dispatchEvent(new Event(type, { bubbles: true }));
-      controller.refreshTotals();
+      if (!inCart) controller.refreshTotals();
     });
   }
   cartBody.addEventListener("click", (event) => {
@@ -445,5 +446,5 @@ export function initLearningChronicle(form, cartBody, controller) {
   form.addEventListener("invalid", (event) => {
     if (cartBody.contains(event.target)) drawer.open = true;
   }, true);
-  controller.refreshTotals();
+  if (refresh) controller.refreshTotals();
 }

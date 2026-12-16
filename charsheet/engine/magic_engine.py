@@ -143,6 +143,12 @@ def _spell_range_supplement(spell: Spell) -> str:
     return re.sub(pattern, "", text, count=1, flags=re.IGNORECASE).strip()
 
 
+def _slots_per_level(has_bonus_trait):
+    return SPELL_LEARNING_SLOTS_PER_MAGIC_LEVEL + (
+        SPELL_LEARNING_BONUS_SLOTS_PER_MAGIC_LEVEL if has_bonus_trait else 0
+    )
+
+
 def _spell_focus(entry):
     """Use the spell's concrete school or its persisted aspect ownership."""
     from charsheet.focus import (
@@ -199,7 +205,8 @@ def _build_spell_tooltip(
     entry: CharacterSpell,
     *,
     school_levels: dict[int, int] | None = None,
-    aspect_levels: dict[int, int] | None = None
+    aspect_levels: dict[int, int] | None = None,
+    focus_cache=None,
 ) -> str:
     """Return a structured tooltip with spell facts followed by the description."""
     spell = entry.spell
@@ -335,7 +342,16 @@ def _build_spell_tooltip(
     elif dur2:
         rows.append(("Wirkungsdauer", dur2))
 
-    focus = _spell_focus(entry)
+    if focus_cache is None:
+        focus = _spell_focus(entry)
+    else:
+        key = (
+            entry.character_id, spell.school_id, spell.aspect_id,
+            entry.uses_divine_school_level, entry.granted_by_entity_id,
+        )
+        if key not in focus_cache:
+            focus_cache[key] = _spell_focus(entry)
+        focus = focus_cache[key]
     if focus:
         rows.append(("Fokus", f"{focus:+d}"))
     lines = [
@@ -570,9 +586,7 @@ class MagicEngine:
                 )
 
         has_bonus_trait = self._has_bonus_spell_trait(planned_trait_levels=planned_trait_levels)
-        slots_per_level = SPELL_LEARNING_SLOTS_PER_MAGIC_LEVEL + (
-            SPELL_LEARNING_BONUS_SLOTS_PER_MAGIC_LEVEL if has_bonus_trait else 0
-        )
+        slots_per_level = _slots_per_level(has_bonus_trait)
         total = max(0, magic_levels * slots_per_level)
         spent = max(0, int(self.character.spent_spell_learning_slots or 0))
         remaining = max(0, total - spent)
@@ -586,9 +600,13 @@ class MagicEngine:
         }
 
     def get_spell_learning_slot_summary(self) -> dict[str, int | bool]:
-        summary = self.project_spell_learning_slot_summary()
+        has_bonus = self._has_bonus_spell_trait()
+        summary = {
+            "has_bonus_trait": has_bonus,
+            "slots_per_level": _slots_per_level(has_bonus),
+        }
         source_summaries = self.get_spell_learning_slot_source_summaries(
-            has_bonus_trait=bool(summary["has_bonus_trait"]),
+            has_bonus_trait=has_bonus,
         )
         total = sum(int(source["total"]) for source in source_summaries.values())
         spent = sum(int(source["spent"]) for source in source_summaries.values())
@@ -611,9 +629,7 @@ class MagicEngine:
     ) -> dict[str, dict[str, object]]:
         if has_bonus_trait is None:
             has_bonus_trait = self._has_bonus_spell_trait()
-        slots_per_level = SPELL_LEARNING_SLOTS_PER_MAGIC_LEVEL + (
-            SPELL_LEARNING_BONUS_SLOTS_PER_MAGIC_LEVEL if has_bonus_trait else 0
-        )
+        slots_per_level = _slots_per_level(has_bonus_trait)
         sources: dict[str, dict[str, object]] = {}
         for entry in self._arcane_school_entries():
             for level in range(1, max(0, int(entry.level)) + 1):
@@ -1294,7 +1310,8 @@ class MagicEngine:
             self.character.save(update_fields=["spent_spell_learning_slots"])
 
         desired_auto_spells: dict[int, dict[str, object]] = {}
-        for school_entry in self._arcane_school_entries():
+        arcane_schools = self._arcane_school_entries()
+        for school_entry in arcane_schools:
             for spell in Spell.objects.filter(
                 school_id=school_entry.school_id,
                 is_base_spell=True,
@@ -1324,7 +1341,7 @@ class MagicEngine:
                     "bonus_source": None,
                 }
 
-        if self._arcane_school_entries() or CharacterAspect.objects.filter(character=self.character).exists():
+        if arcane_schools or valid_aspect_levels:
             for spell in Spell.objects.filter(
                 is_base_spell=True, is_divine_extra=False, school__isnull=True, aspect__isnull=True,
             ):
@@ -1729,11 +1746,9 @@ class MagicEngine:
             key=lambda entry: (entry.school.type.name, entry.school.name),
         )
         school_level_map = {
-            entry.school_id: character_engine.effective_school_level(
-                entry.school_id,
-            )
-            for entry in school_entries
+            entry.school_id: entry.level for entry in school_entries
         }
+        focus_cache = {}
         arcane_school_levels = {
             entry.school.name: school_level_map[entry.school_id]
             for entry in school_entries
@@ -1827,7 +1842,11 @@ class MagicEngine:
                     "owner_symbol_image_url": owner_symbol_data["owner_symbol_image_url"],
                     "owner_accent": _spell_owner_accent(owner_name),
                     "description": spell.description or "",
-                    "tooltip_text": _build_spell_tooltip(entry, school_levels=school_level_map, aspect_levels=aspect_level_map),
+                    "tooltip_text": _build_spell_tooltip(
+                        entry, school_levels=school_level_map,
+                        aspect_levels=aspect_level_map,
+                        focus_cache=focus_cache,
+                    ),
                     "castable_kind": "spell",
                 }
             )

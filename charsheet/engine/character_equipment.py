@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.db.models import Q
 
+from charsheet.sheet_loading import sheet_input
 from charsheet.constants import (
     ARMOR_PENALTY_IGNORE,
     ARMOR_ENCUMBRANCE,
@@ -106,11 +107,22 @@ def _weapon_profiles_for_character_size(
     return profiles
 
 
+@sheet_input(key=lambda character, key, factory: (character, key))
+def _equipment_rows(character, key, factory):
+    # Extra joins can reorder equipment and change the first displayed slot.
+    return list(factory().prefetch_related(
+        "owner", "quality", "item_type_override",
+        "item__material__quality_overwrite",
+    ))
+
+
 def _cached_equipment_list(engine, cache_key, queryset_factory):
     """Evaluate one equipment queryset once per CharacterEngine instance."""
     cache = engine.__dict__.setdefault("_equipment_cache", {})
     if cache_key not in cache:
-        cache[cache_key] = list(queryset_factory())
+        cache[cache_key] = _equipment_rows(
+            engine.character, cache_key, queryset_factory,
+        )
     return cache[cache_key]
 
 

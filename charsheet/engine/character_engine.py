@@ -197,12 +197,14 @@ class CharacterEngine:
         self._technique_exclusion_cache: dict[int, bool] = {}
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _attributes_map(self) -> dict[str, int]:
         """Cache character attributes by short name."""
         qs = self.character.characterattribute_set.select_related("attribute")
         return {entry.attribute.short_name: entry.base_value for entry in qs}
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _skills_map(self) -> dict[str, SkillInfo]:
         """Cache learned skills with their category and governing attribute."""
         qs = self.character.characterskill_set.select_related(
@@ -224,6 +226,7 @@ class CharacterEngine:
         return skills
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _skill_definitions_by_slug(self) -> dict[str, Skill]:
         """Cache all skill definitions keyed by slug for unlearned-skill resolution."""
         return {
@@ -232,6 +235,7 @@ class CharacterEngine:
         }
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _language_definitions_by_slug(self) -> dict[str, Language]:
         """Cache valid languages, including those without purchased ranks."""
         return {language.slug: language for language in Language.objects.all()}
@@ -278,18 +282,21 @@ class CharacterEngine:
         return min(3, int(language.max_level)) if language is not None else 0
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _school_entries(self) -> dict[int, CharacterSchool]:
         """Cache learned schools keyed by school id."""
         qs = self.character.schools.select_related("school", "school__type")
         return {entry.school_id: entry for entry in qs}
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _selected_paths(self) -> dict[int, CharacterSchoolPath]:
         """Cache selected school paths keyed by school id."""
         qs = self.character.selected_school_paths.select_related("school", "path")
         return {entry.school_id: entry for entry in qs}
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _weapon_master_school(self) -> School | None:
         """Return the Waffenmeister school definition when it exists."""
         school = School.objects.filter(name__iexact="Waffenmeister").select_related("type").first()
@@ -359,6 +366,7 @@ class CharacterEngine:
         )
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _specialization_entries_by_school_id(self) -> dict[int, list[CharacterSpecialization]]:
         """Cache learned character specializations keyed by school id."""
         grouped: DefaultDict[int, list[CharacterSpecialization]] = defaultdict(list)
@@ -405,6 +413,7 @@ class CharacterEngine:
         return dict(grouped)
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _manual_learned_technique_ids(self) -> set[int]:
         """Cache explicitly learned technique ids."""
         return set(
@@ -412,6 +421,7 @@ class CharacterEngine:
         )
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _learned_techniques_by_id(self) -> dict[int, CharacterTechnique]:
         """Cache explicit learned technique rows keyed by technique id."""
         return {
@@ -420,6 +430,7 @@ class CharacterEngine:
         }
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _technique_choices_by_technique_id(self) -> dict[int, list[CharacterTechniqueChoice]]:
         """Cache persisted technique choices grouped by technique id."""
         grouped: DefaultDict[int, list[CharacterTechniqueChoice]] = defaultdict(list)
@@ -450,6 +461,7 @@ class CharacterEngine:
         return dict(grouped)
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _race_choices_by_definition_id(self) -> dict[int, list[CharacterRaceChoice]]:
         """Cache persisted race choices grouped by explicit race choice definition id."""
         grouped: DefaultDict[int, list[CharacterRaceChoice]] = defaultdict(list)
@@ -470,6 +482,7 @@ class CharacterEngine:
         return dict(grouped)
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _trait_choices_by_definition_id(self) -> dict[int, list[CharacterTraitChoice]]:
         """Cache persisted trait choices grouped by explicit trait choice definition id."""
         grouped: DefaultDict[int, list[CharacterTraitChoice]] = defaultdict(list)
@@ -537,6 +550,7 @@ class CharacterEngine:
         return dict(totals)
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _skill_levels_by_id(self) -> dict[int, int]:
         """Cache learned skill levels keyed by skill id for requirement checks."""
         skill_levels: dict[int, int] = {}
@@ -545,6 +559,7 @@ class CharacterEngine:
         return skill_levels
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _trait_levels(self) -> dict[int, int]:
         """Cache learned trait levels keyed by trait id."""
         levels = {}
@@ -555,6 +570,7 @@ class CharacterEngine:
         return levels
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _trait_levels_by_slug(self) -> dict[str, int]:
         """Cache learned trait levels keyed by trait slug for semantic scaling."""
         levels = {}
@@ -603,7 +619,11 @@ class CharacterEngine:
         return (
             ItemRune.objects.filter(item__in=items, is_active=True)
             .select_related("item", "item__item", "rune")
-            .prefetch_related("rune__semantic_effects")
+            .prefetch_related(
+                "rune__semantic_effects__target_skills",
+                "rune__semantic_effects__condition_races",
+                "rune__semantic_effects__condition_schools",
+            )
         )
 
     @cached_property
@@ -694,6 +714,7 @@ class CharacterEngine:
         )
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _computed_technique_ids(self) -> set[int]:
         """Cache technique ids whose effects may be resolved automatically."""
         techniques = (
@@ -747,6 +768,7 @@ class CharacterEngine:
         return {state["technique_id"]: state for state in self._technique_states_cache}
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _technique_choice_blocks_by_id(self) -> dict[int, TechniqueChoiceBlock]:
         """Load choice blocks of learned schools keyed by block id."""
         school_ids = list(self._school_entries.keys())
@@ -1655,6 +1677,7 @@ class CharacterEngine:
         )
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _career_steps_by_technique(self):
         from charsheet.career_paths import synchronize_career_paths
         from charsheet.models import CareerPathTechnique
@@ -1669,6 +1692,7 @@ class CharacterEngine:
         }
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _purchased_career_technique_ids(self):
         return set(
             self.character.career_path_purchases.filter(

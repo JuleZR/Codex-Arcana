@@ -12,9 +12,7 @@ from charsheet.models import (
 
 def nobility_editor_payload(entry):
     """Supply the shared CP and current catalog to the title editor."""
-    if not entry.trait.choice_definitions.filter(
-        is_active=True, uses_nobility_ranks=True,
-    ).exists():
+    if not entry.uses_nobility_ranks:
         return None
     points = entry.trait.cost_for_level(entry.trait_level)
     return {

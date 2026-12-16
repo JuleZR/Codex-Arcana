@@ -1,6 +1,7 @@
 """Typed spiritual focus targets and their dynamic display labels."""
 
 from django.core.exceptions import ValidationError
+from django.db.models import Prefetch
 
 from charsheet.sheet_loading import sheet_input
 
@@ -50,17 +51,32 @@ def focus_target_options(school, kind=None):
 def focus_target_catalog():
     """Return editor options, independently for each applicable school."""
     result = {}
+    entities = list(DivineEntity.objects.only(
+        "pk", "name", "school_id", "entity_type_id",
+    ).order_by("name"))
     for school in School.objects.select_related("type").prefetch_related(
-        "druid_cults", "shaman_patrons",
+        "allowed_divine_entity_types",
+        Prefetch("druid_cults", DruidCult.objects.order_by("name", "pk")),
+        Prefetch(
+            "shaman_patrons", ShamanPatron.objects.order_by("name", "pk"),
+        ),
     ).order_by("name"):
         kind = focus_target_kind(school)
         if kind:
+            if kind == "divine_entity":
+                options = divine_entities_for_school(
+                    school.pk, catalog=(school, entities),
+                )
+            elif kind == "druid_cult":
+                options = school.druid_cults.all()
+            else:
+                options = school.shaman_patrons.all()
             result[str(school.pk)] = {
                 "name": school.name, "kind": kind,
                 "label": TARGET_TYPES[kind][1],
                 "options": [
                     {"pk": entry.pk, "name": entry.name}
-                    for entry in focus_target_options(school, kind)
+                    for entry in options
                 ],
             }
     return result

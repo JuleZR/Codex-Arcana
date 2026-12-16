@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections import OrderedDict
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 
 from charsheet.constants import (
     RESOURCE_KEY_CHOICES,
@@ -590,7 +590,9 @@ def _saved_choice_decisions(character):
     return decisions
 
 
-def build_learning_progression_context(character, *, engine, synchronize: bool = True) -> dict[str, object]:
+def build_learning_progression_context(
+    character, *, engine, synchronize=True, pending_only=False,
+) -> dict[str, object]:
     """Build open progression decisions for the learning window."""
     from charsheet.advanced_specializations import learning_context
 
@@ -615,14 +617,16 @@ def build_learning_progression_context(character, *, engine, synchronize: bool =
 
     skill_definitions = list(Skill.objects.select_related("category").order_by("category__name", "name"))
     skill_categories = list(SkillCategory.objects.order_by("name"))
-    item_definitions = list(Item.objects.filter(catalog_group__isnull=True).order_by("name"))
+    item_definitions = Item.objects.filter(
+        catalog_group__isnull=True,
+    ).select_related("item_type").order_by("name")
     weapon_type_definitions = weapon_mastery_weapon_type_definitions()
     item_category_options = [
         {"value": value, "label": label}
         for value, label in Item.type_choices(active_only=True)
     ]
-    rune_definitions = list(Rune.objects.order_by("name"))
-    attribute_definitions = list(Attribute.objects.order_by("name"))
+    rune_definitions = Rune.objects.order_by("name")
+    attribute_definitions = Attribute.objects.order_by("name")
 
     for entry in learned_school_entries:
         school = entry.school
@@ -1183,15 +1187,18 @@ def build_learning_progression_context(character, *, engine, synchronize: bool =
     trait_entries = list(
         CharacterTrait.objects.filter(owner=character)
         .select_related("trait")
-        .prefetch_related("trait__choice_definitions")
+        .prefetch_related(Prefetch(
+            "trait__choice_definitions",
+            queryset=TraitChoiceDefinition.objects.filter(
+                is_active=True,
+            ).order_by("sort_order", "name", "id"),
+            to_attr="active_choices",
+        ))
         .order_by("trait__trait_type", "trait__name", "id")
     )
     for trait_entry in trait_entries:
         trait = trait_entry.trait
-        active_trait_definitions = list(
-            trait.choice_definitions.filter(is_active=True).order_by("sort_order", "name", "id")
-        )
-        for definition in active_trait_definitions:
+        for definition in trait.active_choices:
             if definition.target_kind not in {
                 TraitChoiceDefinition.TargetKind.ATTRIBUTE,
                 TraitChoiceDefinition.TargetKind.RESOURCE,
@@ -1539,6 +1546,11 @@ def build_learning_progression_context(character, *, engine, synchronize: bool =
             )
         )
 
+    if pending_only:
+        return {
+            "learn_has_pending_choices": bool(pending_decisions),
+            "learn_pending_decisions": pending_decisions,
+        }
     return {
         **learning_context(character),
         "learn_school_path_groups": [{"name": name, "rows": rows} for name, rows in path_groups.items()],

@@ -1533,6 +1533,7 @@ export function initTooltips() {
   };
   initShopInfoButtons();
   document.addEventListener("charsheet:partials-applied", initShopInfoButtons);
+  document.addEventListener("charsheet:window-loaded", initShopInfoButtons);
   const dbAnchors = document.querySelectorAll(".db_tooltip_anchor[data-db-tooltip]");
   dbAnchors.forEach((anchor) => {
     const text = anchor.getAttribute("data-db-tooltip") || "";

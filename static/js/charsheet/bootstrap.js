@@ -4,13 +4,11 @@ import { initStandardFloatingWindows } from "./window_manager.js?v=20261030-shop
 import { initLeftTools } from "./left_tools.js?v=20261027-mobile-glass-bar";
 import { initReputationPanel } from "./reputation_panel.js?v=20261004-artifact-investment";
 import { initFireflies } from "./fireflies.js";
-import { initItemForm } from "./item_form.js?v=20261115-focus-bindings2";
+import { initSheetWindows } from "./sheet_windows.js?v=20261216-windows";
 import { initSkillSpecModal } from "./skill_spec_modal.js";
 import { initTechniqueSpecModal } from "./technique_spec_modal.js?v=20261018-specification-title";
 import { initTraitSpecModal } from "./trait_spec_modal.js?v=20261030-lineage-title";
-import { initShopMenu } from "./shop_menu.js?v=20261017-subtypes";
-import { initLearningMenu } from "./learning_menu.js?v=20261113-counter-preview2";
-import { initTooltips } from "./tooltip.js?v=20261113-counter-preview2";
+import { initTooltips } from "./tooltip.js?v=20261216-windows";
 import { initInventoryMenu } from "./inventory_menu.js?v=20261115-focus-bindings2";
 import { initDamagePanel } from "./damage_panel.js?v=20261113-semantic-infinity";
 import { initSpellPanel } from "./spell_panel.js?v=20261113-semantic-infinity";
@@ -32,7 +30,7 @@ import { initItemTransfers } from "./item_transfers.js?v=20261015-post1";
 import { initItemTransferWindow } from "./item_transfer_window.js?v=20261027-visible-close";
 import { initTemporaryAttributes } from "./temporary_attributes.js?v=20261110-sl-spell-groups";
 import { initVampirePanel } from "./vampire_panel.js?v=20260802a";
-import { initExternalSheetRefresh } from "./external_refresh.js?v=20261016-learning-refresh";
+import { initExternalSheetRefresh } from "./external_refresh.js?v=20261216-windows";
 import { initAlchemistAlmanac } from "./alchemist_almanac.js?v=20260917e";
 
 function initCharacterImageEditorSafely() {
@@ -56,10 +54,8 @@ function runInit(callback) {
 function initDynamicSheetModules(windowControllers) {
   runInit(initTabs);
   runInit(initCardHand);
-  runInit(initShopMenu);
   runInit(initDamagePanel);
   runInit(initTraitSpecModal);
-  runInit(() => initLearningMenu({ choiceWindowController: windowControllers?.learnChoice || null }));
   runInit(initSpellPanel);
   runInit(initLessonPanel);
   runInit(initCharInfoCounter);
@@ -86,7 +82,7 @@ onReady(() => {
   runInit(initSkillSpecModal);
   runInit(initTechniqueSpecModal);
   runInit(initFireflies);
-  runInit(initItemForm);
+  runInit(initSheetWindows);
   runInit(initTooltips);
   runInit(() => initInventoryMenu({
     warningWindowController: windowControllers?.inventoryDeleteWarning || null,

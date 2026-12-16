@@ -939,11 +939,23 @@ class CharacterTrait(models.Model):
         ), "")
 
     @property
+    def uses_nobility_ranks(self):
+        definitions = self.trait.choice_definitions
+        if "choice_definitions" in getattr(
+            self.trait, "_prefetched_objects_cache", {},
+        ):
+            return any(
+                row.is_active and row.uses_nobility_ranks
+                for row in definitions.all()
+            )
+        return definitions.filter(
+            is_active=True, uses_nobility_ranks=True,
+        ).exists()
+
+    @property
     def resolved_nobility_titles(self):
         """Resolve every authored title using the same invested trait CP."""
-        if not self.trait.choice_definitions.filter(
-            is_active=True, uses_nobility_ranks=True,
-        ).exists():
+        if not self.uses_nobility_ranks:
             return []
         titles = list(self.nobility_titles.select_related(
             "country__nobility_rank_system",

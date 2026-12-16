@@ -642,7 +642,12 @@ class CreatureCommand(models.Model):
         groups = []
         current_group = None
         current_commands = []
-        for link in self.prerequisite_links.select_related("prerequisite"):
+        links = self.prerequisite_links.all()
+        if "prerequisite_links" not in getattr(
+            self, "_prefetched_objects_cache", {},
+        ):
+            links = links.select_related("prerequisite")
+        for link in links:
             if current_group is None:
                 current_group = link.alternative_group
             if link.alternative_group != current_group:
