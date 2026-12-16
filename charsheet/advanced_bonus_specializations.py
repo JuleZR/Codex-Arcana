@@ -13,6 +13,7 @@ from hashlib import sha256
 from django.core.exceptions import ValidationError
 
 from charsheet.constants import SCHOOL_COMBAT
+from charsheet.sheet_loading import sheet_input
 from charsheet.models import (
     CharacterAdvancedBonus,
     ProgressionRule,
@@ -376,9 +377,14 @@ def apply_submission(character, updates, removals):
         entry.save()
 
 
+@sheet_input()
+def _bonus_entries(character):
+    return character.advanced_bonuses.select_related("technique")
+
+
 def modifiers(engine):
     """Reuse owning effects and conditions for this target's progress."""
-    for entry in engine.character.advanced_bonuses.select_related("technique"):
+    for entry in _bonus_entries(engine.character):
         state = engine.technique_state(entry.technique)
         if (
             engine.school_level(entry.technique.school_id)

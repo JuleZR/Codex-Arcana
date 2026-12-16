@@ -8,6 +8,7 @@ from typing import Iterable
 from django.db import transaction
 
 from charsheet.engine.item_engine import ItemEngine
+from charsheet.sheet_loading import sheet_input
 from charsheet.models import (
     CharacterItem,
     CharacterItemDisclosure,
@@ -64,6 +65,7 @@ class ResolvedCharacterItemDisplay:
     identified_character_item_effect_ids: frozenset[int]
 
 
+@sheet_input()
 def _disclosures_by_field(character_item: CharacterItem) -> dict[str, CharacterItemDisclosure]:
     prefetched = getattr(character_item, "_prefetched_objects_cache", {}).get("disclosures")
     rows = prefetched if prefetched is not None else character_item.disclosures.all()
@@ -245,6 +247,7 @@ def relevant_item_effects(
     return item_effects, character_item_effects
 
 
+@sheet_input()
 def identified_effect_id_sets(character_item: CharacterItem) -> tuple[set[int], set[int]]:
     """Return identified base and instance effect ids for display filtering."""
     if not item_identification_initialized(character_item):

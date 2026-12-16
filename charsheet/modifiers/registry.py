@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from charsheet.models import CreatureTraitDefinition, Trait
+from charsheet.sheet_loading import sheet_input
 from charsheet.modifiers.definitions import (
     ConditionSet,
     DerivedStatModifier,
@@ -336,6 +337,9 @@ def _behavioral(rule_key: str, label: str) -> Callable[[int], list]:
     return builder
 
 
+@sheet_input(key=lambda *, trait=None, trait_slug="": (
+    getattr(trait, "pk", None), trait_slug, trait is None,
+))
 def _persisted_trait_semantic_modifiers(*, trait=None, trait_slug: str = "") -> list:
     """Load persisted semantic effects for one trait from the admin-managed data model."""
     resolved_trait = trait

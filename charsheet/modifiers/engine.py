@@ -38,6 +38,7 @@ from charsheet.modifiers.rounding import (
     divide_semantic_value, round_semantic_value,
 )
 from charsheet.item_disclosure import is_character_item_effect_identified
+from charsheet.sheet_loading import sheet_input
 from charsheet.models import (
     CharacterDaemonicPower,
     CharacterItem,
@@ -116,6 +117,34 @@ class SocialProfile:
     tags: set[str] = field(default_factory=set)
 
 
+def _sheet_character(engine):
+    return getattr(engine.character_engine, "character", None)
+
+
+@sheet_input(key=frozenset)
+def _trait_definitions(slugs):
+    return Trait.objects.filter(slug__in=slugs).prefetch_related(
+        "semantic_effects", "semantic_effects__target_skills",
+        "semantic_effects__condition_races",
+        "semantic_effects__condition_schools",
+    )
+
+
+@sheet_input(key=tuple)
+def _technique_effects(technique_ids):
+    return (
+        TechniqueSemanticEffect.objects.filter(
+            technique_id__in=technique_ids,
+            active_flag=True,
+        )
+        .select_related("technique", "target_choice_definition")
+        .prefetch_related(
+            "target_skills", "condition_races", "condition_schools",
+        )
+        .order_by("technique_id", "sort_order", "id")
+    )
+
+
 class ModifierEngine:
     """Collect, resolve, and explain character modifiers in one place."""
 
@@ -138,6 +167,7 @@ class ModifierEngine:
         self._effective_trait_modifiers_cache: list[BaseModifier] | None = None
 
     @cached_property
+    @sheet_input(key=_sheet_character)
     def _active_race_semantic_modifiers(self) -> list[BaseModifier]:
         """Build semantic modifiers from the character's race."""
         if self.character_engine is None or not self.character_engine.character.race_id:
@@ -154,6 +184,7 @@ class ModifierEngine:
         return [effect.to_modifier() for effect in effects]
 
     @cached_property
+    @sheet_input(key=_sheet_character)
     def _active_school_semantic_modifiers(self) -> list[BaseModifier]:
         """Build semantic modifiers from learned schools."""
         if self.character_engine is None:
@@ -313,6 +344,7 @@ class ModifierEngine:
         return modifiers
 
     @cached_property
+    @sheet_input(key=_sheet_character)
     def _active_item_rune_modifiers(self) -> list[BaseModifier]:
         """Resolve active ItemRune assignments into semantic modifiers."""
         if self.character_engine is None:
@@ -360,6 +392,7 @@ class ModifierEngine:
         return modifiers
 
     @cached_property
+    @sheet_input(key=_sheet_character)
     def _active_item_semantic_modifiers(self) -> list[BaseModifier]:
         """Build active item effects plus owned artefact effects."""
         if self.character_engine is None:
@@ -474,15 +507,7 @@ class ModifierEngine:
 
         learned_stack: set[int] = set()
         available_stack: set[int] = set()
-        effects = (
-            TechniqueSemanticEffect.objects.filter(
-                technique_id__in=technique_ids,
-                active_flag=True,
-            )
-            .select_related("technique", "target_choice_definition")
-            .prefetch_related("target_skills", "condition_races", "condition_schools")
-            .order_by("technique_id", "sort_order", "id")
-        )
+        effects = _technique_effects(technique_ids)
         modifiers = []
         for effect in effects:
             if not self._technique_semantic_effect_source_is_active(
@@ -764,11 +789,7 @@ class ModifierEngine:
             if modifier.target_domain == TargetDomain.TRAIT
         }
         while pending:
-            rows = Trait.objects.filter(slug__in=pending).prefetch_related(
-                "semantic_effects", "semantic_effects__target_skills",
-                "semantic_effects__condition_races",
-                "semantic_effects__condition_schools",
-            )
+            rows = _trait_definitions(pending)
             pending = set()
             for trait in rows:
                 definitions[trait.slug] = trait

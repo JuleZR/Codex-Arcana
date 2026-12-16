@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from functools import cached_property
+from operator import attrgetter
 from typing import DefaultDict, Mapping, TypedDict
 
 from django.contrib.contenttypes.models import ContentType
@@ -12,6 +13,7 @@ from django.db.models import Model, Prefetch, Q
 from . import character_combat, character_equipment, character_learning, character_progression
 from .item_engine import ItemEngine
 from . import character_carry
+from charsheet.sheet_loading import sheet_input
 from charsheet.constants import (
     ARTIFACT_RANK,
     ATTR_INT,
@@ -644,6 +646,7 @@ class CharacterEngine:
         return rune_id in self._equipped_rune_ids
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _character_school_technique_list(self) -> list[Technique]:
         """Load all techniques of learned schools with required relations eagerly loaded."""
         school_ids = list(self._school_entries.keys())
@@ -710,6 +713,7 @@ class CharacterEngine:
         }
 
     @cached_property
+    @sheet_input(key=attrgetter("character"))
     def _race_technique_list(self) -> list[Technique]:
         """Load all techniques granted directly by the character's race."""
         return [

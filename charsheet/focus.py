@@ -2,6 +2,8 @@
 
 from django.core.exceptions import ValidationError
 
+from charsheet.sheet_loading import sheet_input
+
 from charsheet.models import (
     CharacterDivineEntity, CharacterDruidCult, CharacterShamanPatron,
     DivineEntity, DruidCult, School, ShamanPatron,
@@ -44,6 +46,7 @@ def focus_target_options(school, kind=None):
     return None
 
 
+@sheet_input()
 def focus_target_catalog():
     """Return editor options, independently for each applicable school."""
     result = {}

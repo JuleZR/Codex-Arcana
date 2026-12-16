@@ -58,6 +58,7 @@ from charsheet.constants import (
     WEAPON_MASTERY_EFFECT_DESCRIPTION,
     WOUND_STAGE_POSITION_CHOICES,
 )
+from charsheet.sheet_loading import is_loading_sheet, sheet_input
 from charsheet.semantic_effect_ui import (
     is_combat_stat, school_level_target_choices, wound_stage_position,
 )
@@ -6490,6 +6491,11 @@ def _annotate_item_effect_identification_payloads(
         )
 
 
+@sheet_input(key=lambda entry: entry.owner_id)
+def _inventory_owner(entry):
+    return entry.owner
+
+
 def _build_inventory_rows(
     character: Character,
     *,
@@ -6547,6 +6553,8 @@ def _build_inventory_rows(
     )
 
     for character_item in inventory_items:
+        if is_loading_sheet() and character_item.owner_id == character.pk:
+            character_item.owner = _inventory_owner(character_item)
         item = character_item.effective_item
         pending_transfer = pending_transfer_for_item(character_item)
 
@@ -8806,10 +8814,6 @@ def _build_learning_rows(
         for entry in CharacterTrait.objects.filter(owner=character).select_related(
             "trait", "specification_option"
         ).prefetch_related("choices")
-    }
-    trait_levels = {
-        trait_id: int(entry.trait_level)
-        for trait_id, entry in character_trait_entries.items()
     }
     magic_engine = character.get_magic_engine()
     base_attributes = engine._attributes_map

@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 from charsheet.constants import SCHOOL_DIVINE
+from charsheet.sheet_loading import sheet_input
 
 
+def _school_id(school_or_entry):
+    school = getattr(school_or_entry, "school", school_or_entry)
+    return getattr(school, "pk", None) or getattr(school, "id", None)
+
+
+@sheet_input(key=_school_id)
 def is_druid_school(school_or_entry) -> bool:
     """Return whether a school is backed by a druid circle."""
     school = getattr(school_or_entry, "school", school_or_entry)
@@ -30,6 +37,7 @@ def has_active_druid_school(character) -> bool:
     return DruidCult.objects.filter(school_id__in=learned_school_ids).exists()
 
 
+@sheet_input(key=_school_id)
 def is_shaman_school(school_or_entry) -> bool:
     """Return whether a school is backed by a shaman patron."""
     school = getattr(school_or_entry, "school", school_or_entry)
@@ -87,6 +95,7 @@ def is_divine_entity_school(school_or_entry) -> bool:
     )
 
 
+@sheet_input()
 def active_clerical_school_entries(character):
     """Return learned clerical school rows that currently lock religion."""
     from charsheet.models import CharacterSchool
@@ -134,6 +143,7 @@ def divine_entities_for_school(school_id: int):
     ).order_by("name")
 
 
+@sheet_input()
 def divine_school_for_entity(character, entity):
     """Resolve the learned school that permits this entity's type."""
     for entry in active_clerical_school_entries(character):

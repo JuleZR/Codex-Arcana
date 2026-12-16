@@ -206,6 +206,7 @@ from .lesson_rules import (
     LessonRuleError, activate_lesson, format_lesson_costs,
     format_lesson_requirements, lesson_queryset,
 )
+from .sheet_loading import clear_sheet_inputs, loading_sheet
 from .sheet_context import (
     _divine_entity_card_kind_label,
     build_character_sheet_context,
@@ -595,6 +596,7 @@ def _engine_after_unwieldable_weapon_cleanup(
             pk__in=unwieldable_ids,
             equipped=True,
         ).update(equipped=False)
+        clear_sheet_inputs()
         engine = character.get_engine(
             refresh=True,
             runtime_attribute_adjustments=runtime_attribute_adjustments,
@@ -2536,11 +2538,14 @@ def character_sheet(request, character_id: int):
     character = _owned_character_or_404(request, character_id)
     character.last_opened_at = timezone.now()
     character.save(update_fields=["last_opened_at"])
-    context = _build_sheet_context_for_request(
-        request,
-        character,
-        close_learn_window_once=bool(request.session.pop("close_learn_window_once", False)),
-    )
+    with loading_sheet(enabled=request.method == "GET"):
+        context = _build_sheet_context_for_request(
+            request,
+            character,
+            close_learn_window_once=bool(
+                request.session.pop("close_learn_window_once", False)
+            ),
+        )
     context["sheet_external_refresh_signature"] = _character_external_sheet_signature(character)
 
     return render(request, "charsheet/charsheet.html", context)
