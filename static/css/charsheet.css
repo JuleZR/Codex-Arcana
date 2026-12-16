@@ -3,14 +3,14 @@
 @import url("./responsive-foundation.css?v=20261001i");
 @import url("./charsheet/base.css");
 @import url("./charsheet/sheet-primary.css?v=20261019-rank-bubble-colors");
-@import url("./charsheet/sheet-secondary.css?v=20261113-counter-preview2");
+@import url("./charsheet/sheet-secondary.css?v=20261216-viewport");
 @import url("./charsheet/windows.css");
 @import url("./charsheet/commerce.css?v=20261121-attack-remove");
 @import url("./charsheet/_card.css?v=20261122-power-normal");
 @import url("./charsheet/card-hand.css?v=20261122-creation-parchment");
-@import url("./charsheet/responsive.css?v=20261007-clear-viewport");
+@import url("./charsheet/responsive.css?v=20261216-viewport");
 @import url("./charsheet/parchment.css?v=20260801b");
-@import url("./charsheet/quick-access.css?v=20261027-viewport-space");
+@import url("./charsheet/quick-access.css?v=20261216-viewport");
 @import url("./charsheet/battle-calculator.css");
 @import url("./charsheet/window-system.css?v=20261030-lineage-title");
 @import url("./charsheet/shop.css?v=20261017-subcategory-hierarchy");

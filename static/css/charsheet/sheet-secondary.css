@@ -6835,9 +6835,9 @@ body.inventory-dragging[data-drag-allow-equip-weapon="1"] [data-inventory-zone="
   min-height: 0;
 }
 
-/* Körper-Tab: kein Scroll */
+/* Keep movement controls accessible in short panels. */
 .p2_lower_panel__body_tab {
-  overflow: hidden;
+  overflow: auto;
 }
 
 /* Zauber-Tab: flex-Spalte, inneres spell_scroll übernimmt das Scrollen */

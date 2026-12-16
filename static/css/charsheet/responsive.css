@@ -1333,7 +1333,7 @@
 }
 
 @media (max-width: 900px),
-       (min-width: 901px) and (max-width: 1500px) and (max-height: 850px) {
+       (min-width: 901px) and (max-width: 1500px) {
   .charsheet-page .core_name--abbreviated .core_name__full,
   .charsheet-page .core_formula--compact .core_formula__full {
     display: none;
@@ -1356,12 +1356,14 @@
 
 /* Height-fitted A4 pages with proportionally scaled contents.
    The effective CSS viewport also accounts for display scaling and zoom. */
-@media (min-width: 901px) and (max-width: 1500px) and (max-height: 850px) {
+@media (min-width: 901px) and (max-width: 1500px) {
   html:has(body.charsheet-page) {
-    scroll-snap-type: y mandatory;
+    scroll-snap-type: y proximity;
   }
 
   body.charsheet-page {
+    --sheet-side-left: 16px;
+    --sheet-page-top: 16px;
     overflow-y: auto;
   }
 
@@ -1370,7 +1372,7 @@
     flex-direction: column;
     justify-content: flex-start;
     gap: 16px;
-    padding: 8px 24px;
+    padding: 8px 24px 8px max(24px, calc(2 * var(--sheet-side-panel-width) + 96px + 735px * var(--compact-laptop-scale, 1) - 100%));
   }
 
   .charsheet-page .page {
@@ -1387,6 +1389,16 @@
     scroll-margin-top: 8px;
   }
 
+}
+
+/* Reserve space for the fixed tools even on tall desktop windows. */
+@media (min-width: 2001px) and (min-height: 1151px) {
+  body.charsheet-page {
+    --page-height: min(1700px, calc(100dvh - 64px), calc((100vw - 500px - var(--page-gap)) * 297 / 420));
+    --page-width: calc(var(--page-height) * 210 / 297);
+    --sheet-page-top: max(32px, calc((100dvh - var(--page-height)) / 2));
+    --sheet-side-left: calc(50% - var(--page-width) - var(--page-gap) / 2 - var(--sheet-side-panel-width) - 20px);
+  }
 }
 
 /* Larger A4 pages on 4K workspaces, with only a modest content increase. */
@@ -1425,8 +1437,9 @@
   }
 }
 
-/* FullHD keeps the spread side by side, fitting both A4 pages and contents. */
-@media (min-width: 1501px) and (max-width: 2000px) and (max-height: 1150px) and (orientation: landscape) {
+/* Fit both pages into the space remaining beside the tools. */
+@media (min-width: 1501px) and (max-width: 2000px),
+       (min-width: 2001px) and (max-height: 1150px) {
   body.charsheet-page {
     --fullhd-content-scale: 0.86;
     --page-gap: 12px;
@@ -1459,12 +1472,12 @@
   }
 
   .charsheet-page .page > .p2_layout {
-    height: calc(100% / var(--fullhd-content-scale));
+    height: 100%;
   }
 }
 
-@media (min-width: 901px) and (max-width: 1500px) and (max-height: 850px),
-       (min-width: 1501px) and (max-width: 2000px) and (max-height: 1150px) and (orientation: landscape) {
+@media (min-width: 901px) and (max-width: 2000px),
+       (min-width: 2001px) and (max-height: 1150px) {
   .charsheet-page .page:first-child {
     grid-template-columns: minmax(220px, 30%) minmax(0, 1fr);
     grid-template-rows: auto 1fr;

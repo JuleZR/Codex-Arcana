@@ -15,11 +15,12 @@
     <script>
       document.documentElement.classList.add("charsheet-tabs-preinit");
       function fitCompactLaptopPages() {
-        const scale = Math.min(1, (window.innerHeight - 16) / 1039.5, (window.innerWidth - 48) / 735);
-        document.documentElement.style.setProperty("--compact-laptop-scale", String(Math.max(0.1, scale)));
         const sidePanelWidth = Math.min(214, Math.max(196, window.innerWidth * 0.14));
-        const fullhdScale = Math.min(1, (window.innerHeight - 32) / 1039.5, (window.innerWidth - sidePanelWidth - 80) / 1470);
-        document.documentElement.style.setProperty("--fullhd-page-scale", String(Math.max(0.1, fullhdScale)));
+        const availableWidth = window.innerWidth - sidePanelWidth - 96;
+        const scale = Math.min(1, Math.max(0.65, (window.innerHeight - 16) / 1039.5), availableWidth / 735);
+        const fullhdScale = Math.min(1, Math.max(0.75, (window.innerHeight - 32) / 1039.5), availableWidth / 1470);
+        document.documentElement.style.setProperty("--compact-laptop-scale", String(scale));
+        document.documentElement.style.setProperty("--fullhd-page-scale", String(fullhdScale));
       }
       fitCompactLaptopPages();
       window.addEventListener("resize", fitCompactLaptopPages);
@@ -41,7 +42,7 @@
     {% endif %}
     <link
       rel="stylesheet"
-      href="{% static 'css/charsheet.css' %}?v=20261122-creation-parchment"
+      href="{% static 'css/charsheet.css' %}?v=20261216-viewport"
     />
     <link rel="stylesheet" href="{% static 'css/charsheet/condition-picker.css' %}?v=20261113-counter-preview2">
     <link rel="stylesheet" href="{% static 'css/charsheet/consumables.css' %}?v=20261005">
