@@ -1225,7 +1225,9 @@ def build_learning_progression_context(
                     for choice in stored_choices
                 }
                 options = [
-                    option for option in definition.target_options()
+                    option for option in definition.target_options(
+                        character=character,
+                    )
                     if option["value"] not in selected_values
                 ]
             elif definition.target_kind == "attribute":

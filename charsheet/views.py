@@ -2048,6 +2048,8 @@ def _build_item_semantic_effect_partial_context_for_request(
 ) -> dict[str, object]:
     """Build a narrow request-aware context for item semantic-effect refreshes."""
     magic_engine = character.get_magic_engine(refresh=True)
+    if "spell_panel" in partial_keys:
+        magic_engine.sync_character_magic()
     magic_engine.normalize_current_arcane_power(persist=True)
     runtime_attribute_adjustments = _temporary_attribute_adjustments(request, character.pk)
     _engine_after_unwieldable_weapon_cleanup(
@@ -2083,7 +2085,7 @@ def _item_semantic_effect_toggle_partial_keys(effects) -> tuple[str, ...]:
             domain,
             ITEM_SEMANTIC_EFFECT_FALLBACK_PARTIAL_KEYS,
         )
-        if domain == "spell_focus":
+        if domain in {"spell_focus", "spell_grant"}:
             keys = ("spell_panel",)
         elif domain == "resource" and target_key == ARTIFACT_RANK:
             keys = ("fame_panel",)
@@ -4337,6 +4339,7 @@ def _creation_target_choices(trait, choice_map, instance_key=None):
         for index in range(definition.max_choices):
             rows.append({
                 "id": f"{definition.pk}_slot_{index}",
+                "spell_choice": definition.target_kind == "spell",
                 "name": definition.name,
                 "selected": values[index] if index < len(values) else "",
                 "options": options,
@@ -5584,6 +5587,9 @@ def create_character(request):
                 ),
             }
         )
+    from charsheet.constants import SCHOOL_DIVINE
+    from charsheet.engine.magic_engine import MagicEngine
+
     phase_4_school_rows = []
     vampire_disallowed_school_ids = engine.vampire_disallowed_school_ids()
     for school in School.objects.select_related("type").order_by("name"):
@@ -5596,6 +5602,9 @@ def create_character(request):
                 "name": school.name,
                 "description": description,
                 "value": phase_4_schools.get(str(school.id), 0),
+                "is_divine": MagicEngine._school_matches_magic_type(
+                    school, SCHOOL_DIVINE,
+                ),
                 "counts_for_vampire_capacity": school.type.slug in {SCHOOL_ARCANE, SCHOOL_COMBAT},
             }
         )

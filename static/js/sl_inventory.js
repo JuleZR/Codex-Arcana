@@ -344,7 +344,7 @@ document.addEventListener("DOMContentLoaded", () => {
           payload.display_group_append = true;
         }
         const scaleSource = row.querySelector("[data-effect-scale-source]")?.value || "";
-        if (!["text", "counter", "rule_flag"].includes(targetKind) && scaleSource) {
+        if (!["text", "counter", "spell_grant", "rule_flag"].includes(targetKind) && scaleSource) {
           payload.scale_source = scaleSource;
           payload.scale_divisor = Number.parseInt(row.querySelector("[data-effect-scale-divisor]")?.value || "0", 10) || 0;
         }
@@ -362,6 +362,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (targetKind === "movement") payload.target_movement = target?.value || "";
         if (targetKind === "item") payload.target_item = target?.value || "";
         if (targetKind === "item_category") payload.target_item_category = target?.value || "";
+        if (targetKind === "spell_grant") payload.target_spell = target?.value || "";
         if (targetKind === "trait") payload.target_trait = target?.value || "";
         if (targetKind === "specialization") payload.target_specialization = target?.value || "";
         if (targetKind === "spell_focus") payload.target_schools = Array.from(
@@ -391,13 +392,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const valueLabel = row.querySelector("[data-effect-value-label]");
       const operator = row.querySelector("[data-effect-operator]");
       if (operator) {
-        operator.disabled = ["text", "counter", "rule_flag", "wound_stage"].includes(kind);
+        operator.disabled = ["text", "counter", "spell_grant", "rule_flag", "wound_stage"].includes(kind);
         operator.closest("label").hidden = operator.disabled;
         if (operator.disabled) operator.value = "";
       }
       syncDivisionRounding(row);
       if (valueLabel) valueLabel.textContent = kind === "wound_stage" ? "Anzahl" : "Wert";
-      const hasCalculation = !["text", "counter", "rule_flag"].includes(kind);
+      const hasCalculation = !["text", "counter", "spell_grant", "rule_flag"].includes(kind);
       if (valueRow) valueRow.hidden = !hasCalculation;
       const valueInput = row.querySelector("[data-effect-value]");
       if (valueInput) {
@@ -596,7 +597,7 @@ document.addEventListener("DOMContentLoaded", () => {
           payload.display_group_append = true;
         }
         const scaleSource = row.querySelector("[data-effect-scale-source]")?.value || "";
-        if (!["text", "counter", "rule_flag"].includes(kind) && scaleSource) {
+        if (!["text", "counter", "spell_grant", "rule_flag"].includes(kind) && scaleSource) {
           payload.scale_source = scaleSource;
           payload.scale_divisor = Number.parseInt(row.querySelector("[data-effect-scale-divisor]")?.value || "0", 10) || 0;
         }
@@ -614,6 +615,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (kind === "movement") payload.target_movement = target;
         if (kind === "item") payload.target_item = target;
         if (kind === "item_category") payload.target_item_category = target;
+        if (kind === "spell_grant") payload.target_spell = target;
         if (kind === "trait") payload.target_trait = target;
         if (kind === "specialization") payload.target_specialization = target;
         if (kind === "spell_focus") payload.target_schools = Array.from(
@@ -643,13 +645,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const valueLabel = row.querySelector("[data-effect-value-label]");
       const operator = row.querySelector("[data-effect-operator]");
       if (operator) {
-        operator.disabled = ["text", "counter", "rule_flag", "wound_stage"].includes(kind);
+        operator.disabled = ["text", "counter", "spell_grant", "rule_flag", "wound_stage"].includes(kind);
         operator.closest("label").hidden = operator.disabled;
         if (operator.disabled) operator.value = "";
       }
       syncDivisionRounding(row);
       if (valueLabel) valueLabel.textContent = kind === "wound_stage" ? "Anzahl" : "Wert";
-      const calculated = !["text", "counter", "rule_flag"].includes(kind);
+      const calculated = !["text", "counter", "spell_grant", "rule_flag"].includes(kind);
       if (valueRow) valueRow.hidden = !calculated;
       const value = row.querySelector("[data-effect-value]");
       if (value) {
@@ -758,6 +760,7 @@ document.addEventListener("DOMContentLoaded", () => {
         movement: payload.target_movement,
         item: payload.target_item,
         item_category: payload.target_item_category,
+        spell_grant: payload.target_spell,
         trait: payload.target_trait,
         specialization: payload.target_specialization,
         school_level: payload.target_school_level,

@@ -480,6 +480,17 @@ def _build_magic_modifier_payload(target_kind: str, raw_value, row_data) -> dict
     elif target_kind == WEAPON_MASTERY_BONUS:
         payload["target_kind"] = WEAPON_MASTERY_BONUS
         payload["effect_description"] = payload["effect_description"] or WEAPON_MASTERY_EFFECT_DESCRIPTION
+    elif target_kind == "spell_grant":
+        from charsheet.models import Spell
+
+        ids = _positive_int_list([row_data.get("target_spell")])
+        if not ids or not Spell.objects.filter(pk=ids[0]).exists():
+            raise ValidationError({
+                "magic_modifier_payloads": "Bitte einen Zauber auswählen.",
+            })
+        payload.update(target_slug=str(ids[0]), value=1, operator="flat_add")
+        payload.pop("scale_source", None)
+        payload.pop("scale_divisor", None)
     elif target_kind == "trait":
         slug = str(row_data.get("target_trait") or "").strip()
         if not Trait.objects.filter(slug=slug).exists():
@@ -885,6 +896,8 @@ def _magic_payload_to_semantic_effect_kwargs(payload: dict[str, object]) -> dict
 
     if target_kind == TARGET_KIND_ATTRIBUTE:
         target_domain = TargetDomain.ATTRIBUTE
+    elif target_kind == "spell_grant":
+        target_domain = TargetDomain.SPELL_GRANT
     elif target_kind == "spell_focus":
         target_domain = TargetDomain.SPELL_FOCUS
     elif target_kind in {"school_level", "school_level_grant"}:

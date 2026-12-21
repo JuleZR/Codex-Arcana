@@ -1874,6 +1874,11 @@ def _serialize_item_semantic_effect_payload(
         payload["target_rule_flag"] = target_key
         payload["target_display"] = dict(RULE_FLAG_CHOICES).get(target_key, target_key)
         payload["value"] = 1
+    elif target_domain == "spell_grant":
+        payload["target_kind"] = "spell_grant"
+        payload["target_spell"] = target_key
+        spell = Spell.objects.filter(pk=target_key).first()
+        payload["target_display"] = spell.name if spell else target_key
     elif target_domain == "trait":
         payload["target_kind"] = "trait"
         payload["target_trait"] = target_key
@@ -2801,6 +2806,9 @@ def _build_character_item_magic_tooltip_rows(
             and value == 0
         ):
             return "", ""
+
+        if target_kind == "spell_grant":
+            return f"Zauber: {target_display}", target_display
 
         if target_kind == RULE_FLAG_TARGET_KIND:
             return target_display, target_display
@@ -6312,6 +6320,9 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
         affiliations = []
         guild_tooltip_labels = []
         for choice in entry.choices.all() if entry.pk else ():
+            if choice.selected_spell_id:
+                row["display_name"] += f" ({choice.selected_spell.name})"
+                continue
             if (
                 choice.selected_object_id is None
                 and not choice.custom_organization_name
@@ -9110,7 +9121,14 @@ def _build_learning_rows(
                     stored = list(entry.choices.filter(
                         definition=definition,
                     )) if entry else []
-                    options = definition.target_options()
+                    options = definition.target_options(character=character)
+                    for choice in stored:
+                        if choice.selected_spell_id:
+                            options.append({
+                                "value": definition.selection_value(choice),
+                                "label": str(choice.selected_spell),
+                                "meta": "",
+                            })
                     selected_values = {
                         definition.selection_value(choice) for choice in stored
                     }
@@ -10320,6 +10338,7 @@ def build_shop_panel_context(character):
         "shop_modifier_target_kind_choices": [
             ("trait", "Trait vergeben / erhöhen"),
             (TEXT_TARGET_KIND, "Text"),
+            ("spell_grant", "Zauber gewähren"),
             ("spell_focus", "Fokus"),
             ("school_level", "Erlernte Schulstufen"),
             ("school_level_grant", "Schulstufen"),
@@ -10339,6 +10358,7 @@ def build_shop_panel_context(character):
             ("trait", "Trait vergeben / erhöhen"),
             (TEXT_TARGET_KIND, "Text"),
             ("counter", "Zähler"),
+            ("spell_grant", "Zauber gewähren"),
             ("spell_focus", "Fokus"),
             ("school_level", "Erlernte Schulstufen"),
             ("school_level_grant", "Schulstufen"),

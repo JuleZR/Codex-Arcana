@@ -2710,6 +2710,7 @@ class ItemSemanticEffectAdminForm(
             return super().to_python(value)
 
     EFFECT_AREA_CHOICES = (
+        ("spell_grant", "Zauber gewähren"),
         ("spell_focus", "Fokus"),
         ("text", "Text"),
         ("attribute", "Eigenschaft"),
@@ -2896,6 +2897,12 @@ class ItemSemanticEffectAdminForm(
         choices.extend((f"combat:{value}", label) for value, label in self.COMBAT_TARGET_CHOICES)
         choices.extend((f"weapon_range:{value}", label) for value, label in self.WEAPON_RANGE_TARGET_CHOICES)
         choices.extend(
+            (f"spell_grant:{spell.pk}", str(spell))
+            for spell in Spell.objects.select_related(
+                "school", "aspect",
+            ).order_by("name")
+        )
+        choices.extend(
             (f"trait:{trait.slug}", trait.name)
             for trait in Trait.objects.order_by("name")
         )
@@ -2938,6 +2945,7 @@ class ItemSemanticEffectAdminForm(
             self.initial.setdefault("simple_operator", self.initial.get("operator") or getattr(self.instance, "operator", "override"))
             return
         domain_to_area = {
+            "spell_grant": "spell_grant",
             "spell_focus": "spell_focus",
             "resource": "resource",
             "attribute": "attribute",
@@ -3183,6 +3191,7 @@ class ItemSemanticEffectAdminForm(
         if area == "wound_stage":
             return "derived_stat", f"{WOUND_STAGE_TARGET_PREFIX}{target_key}"
         return {
+            "spell_grant": "spell_grant",
             "spell_focus": "spell_focus",
             "resource": "resource",
             "attribute": "attribute",
@@ -3528,6 +3537,8 @@ class TraitChoiceDefinitionAdminForm(forms.ModelForm):
                     "skill_category": "slug", "language": "slug",
                 }.get(kind, "pk")
                 values = field.related_model.objects.order_by("name")
+                if kind == "spell":
+                    values = values.select_related("school", "aspect")
                 values = [
                     (str(getattr(obj, attribute_name)), str(obj))
                     for obj in values
@@ -3971,6 +3982,7 @@ class RuleSemanticEffectAdminForm(
             return super().to_python(value)
 
     EFFECT_AREA_CHOICES = (
+        ("spell_grant", "Zauber gewähren"),
         ("spell_focus", "Fokus"),
         ("school_level", "Erlernte Schulstufen"),
         ("school_level_grant", "Schulstufen"),
@@ -4202,6 +4214,12 @@ class RuleSemanticEffectAdminForm(
         ).distinct().order_by("name", "id")
         choices.extend((f"weapon:{item.pk}", item.name) for item in weapon_items)
         choices.extend(
+            (f"spell_grant:{spell.pk}", str(spell))
+            for spell in Spell.objects.select_related(
+                "school", "aspect",
+            ).order_by("name")
+        )
+        choices.extend(
             (f"trait:{trait.slug}", trait.name)
             for trait in Trait.objects.order_by("name")
         )
@@ -4245,6 +4263,7 @@ class RuleSemanticEffectAdminForm(
         )
         area = {
             "school_level": "school_level",
+            "spell_grant": "spell_grant",
             "spell_focus": "spell_focus",
             "resource": "resource",
             "economy": "economy",
@@ -4452,7 +4471,13 @@ class RuleSemanticEffectAdminForm(
             cleaned_data["target_domain"] = target_domain
             cleaned_data["target_key"] = target_key
         elif area == "choice_binding" and has_choice_binding:
-            cleaned_data["target_domain"] = cleaned_data.get("target_domain") or "skill"
+            definition = cleaned_data.get("target_choice_definition")
+            if getattr(definition, "target_kind", "") == "spell":
+                cleaned_data["target_domain"] = "spell_grant"
+            else:
+                cleaned_data["target_domain"] = (
+                    cleaned_data.get("target_domain") or "skill"
+                )
             cleaned_data["target_key"] = ""
             target_domain = cleaned_data["target_domain"]
             target_key = ""
@@ -4673,6 +4698,7 @@ class RuleSemanticEffectAdminForm(
         mapping = {
             "school_level": "school_level",
             "school_level_grant": "school_level",
+            "spell_grant": "spell_grant",
             "spell_focus": "spell_focus",
             "resource": "resource",
             "economy": "economy",

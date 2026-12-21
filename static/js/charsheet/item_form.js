@@ -150,7 +150,7 @@ export function initItemForm() {
     const scaleDivisorRow = row.querySelector("[data-magic-scale-divisor-row]");
     const selectedKind = String(targetKindSelect?.value || "");
     const isTextOnly = selectedKind === "text";
-    const isRuleFlag = selectedKind === "rule_flag";
+    const hasFixedValue = ["rule_flag", "spell_grant"].includes(selectedKind);
     const valueLabel = row.querySelector("[data-magic-value-label]");
     if (valueLabel) valueLabel.textContent = selectedKind === "wound_stage" ? "Anzahl" : "Bonus / Malus";
 
@@ -175,10 +175,10 @@ export function initItemForm() {
       valueInput.setCustomValidity("");
       valueInput.min = selectedKind === "wound_stage" ? "1" : "";
       if (valueRow instanceof HTMLElement) {
-        valueRow.hidden = isTextOnly || isRuleFlag;
+        valueRow.hidden = isTextOnly || hasFixedValue;
       }
-      valueInput.required = selectedKind !== "" && !isTextOnly && !isRuleFlag;
-      if (isTextOnly || isRuleFlag) {
+      valueInput.required = selectedKind !== "" && !isTextOnly && !hasFixedValue;
+      if (isTextOnly || hasFixedValue) {
         valueInput.value = "0";
       } else if (selectedKind === WEAPON_MASTERY_BONUS_KIND && String(valueInput.value || "").trim() === "") {
         valueInput.value = "1";
@@ -190,7 +190,7 @@ export function initItemForm() {
         descriptionInput.value = WEAPON_MASTERY_BONUS_DESCRIPTION;
       }
     }
-    const canScale = !isTextOnly && !isRuleFlag;
+    const canScale = !isTextOnly && !hasFixedValue;
     if (scaleSourceRow instanceof HTMLElement) {
       scaleSourceRow.hidden = !canScale;
     }
@@ -222,7 +222,7 @@ export function initItemForm() {
         return;
       }
       const isTextOnly = targetKind === "text";
-      const isRuleFlag = targetKind === "rule_flag";
+      const hasFixedValue = ["rule_flag", "spell_grant"].includes(targetKind);
       const value = String(row.querySelector("[data-magic-value-input]")?.value || "0").trim();
       const effectDescription = String(row.querySelector("[data-magic-effect-description]")?.value || "").trim();
       const rulesText = String(row.querySelector("[data-magic-rules-text]")?.value || "").trim();
@@ -231,7 +231,7 @@ export function initItemForm() {
         operator: row.querySelector("[data-magic-operator]")?.value === "divide"
           ? row.querySelector("[data-division-mode]:checked")?.value || "divide"
           : row.querySelector("[data-magic-operator]")?.value || "",
-        value: isTextOnly || isRuleFlag ? "0" : value,
+        value: isTextOnly || hasFixedValue ? "0" : value,
         effect_description: effectDescription,
         rules_text: rulesText,
         active_flag: row.dataset.magicActiveFlag !== "0",
@@ -269,7 +269,7 @@ export function initItemForm() {
       const itemCategorySelect = row.querySelector("[data-magic-target-select='item_category']");
       const specializationSelect = row.querySelector("[data-magic-target-select='specialization']");
       const scaleSource = String(row.querySelector("[data-magic-scale-source]")?.value || "").trim();
-      if (!isTextOnly && !isRuleFlag && scaleSource) {
+      if (!isTextOnly && !hasFixedValue && scaleSource) {
         payload.scale_source = scaleSource;
         payload.scale_divisor = Number.parseInt(row.querySelector("[data-magic-scale-divisor]")?.value || "0", 10) || 0;
       }
@@ -284,6 +284,8 @@ export function initItemForm() {
         payload.target_wound_stage_position = String(row.querySelector("[data-magic-target-select='wound_stage']")?.value || "").trim();
       } else if (targetKind === "rule_flag") {
         payload.target_rule_flag = String(ruleFlagSelect?.value || "").trim();
+      } else if (targetKind === "spell_grant") {
+        payload.target_spell = row.querySelector("[data-magic-target-select='spell_grant']")?.value || "";
       } else if (targetKind === "trait") {
         payload.target_trait = row.querySelector("[data-magic-target-select='trait']")?.value || "";
       } else if (targetKind === "skill") {

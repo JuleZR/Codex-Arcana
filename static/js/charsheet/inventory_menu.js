@@ -788,9 +788,9 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
     }
     const effectOptions = row.querySelector("[data-magic-effect-options]");
     if (effectOptions) effectOptions.hidden = isCounter;
-    const isRuleFlag = selectedKind === "rule_flag";
+    const hasFixedValue = ["rule_flag", "spell_grant"].includes(selectedKind);
     const operator = row.querySelector("[data-magic-operator]");
-    const canSet = !isTextOnly && !isRuleFlag && selectedKind !== "wound_stage";
+    const canSet = !isTextOnly && !hasFixedValue && selectedKind !== "wound_stage";
     if (operator) {
       operator.disabled = !canSet;
       operator.closest("label").hidden = !canSet;
@@ -828,9 +828,9 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
       valueInput.min = selectedKind === "wound_stage" ? "1" : "";
       valueInput.step = selectedKind === "wound_stage" ? "1" : "any";
       if (valueRow instanceof HTMLElement) {
-        valueRow.hidden = isTextOnly || isRuleFlag;
+        valueRow.hidden = isTextOnly || hasFixedValue;
       }
-      if (isTextOnly || isRuleFlag) {
+      if (isTextOnly || hasFixedValue) {
         valueInput.value = "0";
       } else if (selectedKind === WEAPON_MASTERY_BONUS_KIND && String(valueInput.value || "").trim() === "") {
         valueInput.value = "1";
@@ -842,7 +842,7 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
         descriptionInput.value = WEAPON_MASTERY_BONUS_DESCRIPTION;
       }
     }
-    const canScale = !isTextOnly && !isRuleFlag;
+    const canScale = !isTextOnly && !hasFixedValue;
     if (scaleSourceRow instanceof HTMLElement) {
       scaleSourceRow.hidden = !canScale;
     }
@@ -874,13 +874,13 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
         return;
       }
       const isTextOnly = ["text", "counter"].includes(targetKind);
-      const isRuleFlag = targetKind === "rule_flag";
+      const hasFixedValue = ["rule_flag", "spell_grant"].includes(targetKind);
       const payload = {
         target_kind: targetKind,
         operator: row.querySelector("[data-magic-operator]")?.value === "divide"
           ? row.querySelector("[data-division-mode]:checked")?.value || "divide"
           : String(row.querySelector("[data-magic-operator]")?.value || ""),
-        value: isTextOnly || isRuleFlag ? "0" : String(row.querySelector("[data-magic-value-input]")?.value || "0").trim(),
+        value: isTextOnly || hasFixedValue ? "0" : String(row.querySelector("[data-magic-value-input]")?.value || "0").trim(),
         effect_description: String(row.querySelector("[data-magic-effect-description]")?.value || "").trim(),
         rules_text: String(row.querySelector(targetKind === "counter"
           ? "[data-magic-counter-label]" : "[data-magic-rules-text]")?.value || "").trim(),
@@ -929,7 +929,7 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
         payload.display_group_append = true;
       }
       const scaleSource = String(row.querySelector("[data-magic-scale-source]")?.value || "").trim();
-      if (!isTextOnly && !isRuleFlag && scaleSource) {
+      if (!isTextOnly && !hasFixedValue && scaleSource) {
         payload.scale_source = scaleSource;
         payload.scale_divisor = Number.parseInt(row.querySelector("[data-magic-scale-divisor]")?.value || "0", 10) || 0;
       }
@@ -954,6 +954,8 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
         payload.target_item = String(row.querySelector("[data-magic-target-select='item']")?.value || "").trim();
       } else if (targetKind === "item_category") {
         payload.target_item_category = String(row.querySelector("[data-magic-target-select='item_category']")?.value || "").trim();
+      } else if (targetKind === "spell_grant") {
+        payload.target_spell = row.querySelector("[data-magic-target-select='spell_grant']")?.value || "";
       } else if (targetKind === "trait") {
         payload.target_trait = row.querySelector("[data-magic-target-select='trait']")?.value || "";
       } else if (targetKind === "specialization") {
@@ -1191,6 +1193,7 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
         movement: "target_movement",
         item: "target_item",
         item_category: "target_item_category",
+        spell_grant: "target_spell",
         trait: "target_trait",
         specialization: "target_specialization",
         school_level: "target_school_level",

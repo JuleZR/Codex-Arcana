@@ -7,7 +7,7 @@ const isOpen = id => byId(id)?.classList.contains("is-open");
 const controller = id => byId(id)?.__floatingWindowController;
 const shopModules = () => Promise.all([
   import("./shop_menu.js?v=20261216-windows"),
-  import("./item_form.js?v=20261115-focus-bindings2"),
+  import("./item_form.js?v=20261221-spell-grants"),
 ]);
 const learningModule = () => import("./learning_menu.js?v=20261216-windows");
 

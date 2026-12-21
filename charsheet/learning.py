@@ -1590,6 +1590,9 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
     try:
         with transaction.atomic():
             edited_definitions = []
+            previous_spell_choices = set(CharacterTraitChoice.objects.filter(
+                character_trait__owner=character, selected_spell__isnull=False,
+            ).values_list("pk", flat=True))
             for entry in trait_rows.values():
                 if not entry.trait.repeatable:
                     continue
@@ -1605,6 +1608,19 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                         name == field or name.startswith(field + "_")
                         for name in post_data
                     ):
+                        if definition.target_kind == "spell":
+                            stored = entry.choices.filter(
+                                definition=definition,
+                            )
+                            values = {
+                                str(post_data[name]) for name in post_data
+                                if name.startswith(field + "_slot_")
+                                and post_data[name]
+                            }
+                            if values == {
+                                definition.selection_value(c) for c in stored
+                            }:
+                                continue
                         entry.choices.filter(definition=definition).delete()
                         edited_definitions.append((entry, definition))
             for short_name, add in attr_plan.items():
@@ -1633,6 +1649,11 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                     trait_rows[slug] = trait_row
                     if trait.repeatable:
                         for definition in trait.choice_definitions.all():
+                            if (definition.is_active
+                                    and definition.target_kind == "spell"):
+                                edited_definitions.append(
+                                    (trait_row, definition),
+                                )
                             kind = (
                                 "combined" if definition.uses_target_options
                                 else definition.target_kind
@@ -2093,6 +2114,11 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                     raise LearningSubmissionError("Ungültige Laufbahnauswahl.")
             progression_summary = _apply_progression_choices(
                 character, post_data, magic_engine=magic_engine,
+            )
+            from charsheet.engine.magic_engine import validate_spell_choices
+
+            validate_spell_choices(
+                character, previous_ids=previous_spell_choices,
             )
             for entry, definition in edited_definitions:
                 if not CharacterTrait.objects.filter(pk=entry.pk).exists():

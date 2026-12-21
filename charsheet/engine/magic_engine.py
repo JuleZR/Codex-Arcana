@@ -401,6 +401,60 @@ def _spell_owner_accent(name: str) -> str:
     return "#b98f56"
 
 
+def bonus_spell_options(character=None, schools=None, aspects=None):
+    """Return selectable spells, optionally limited to a draft or character."""
+    rows = Spell.objects.select_related("school", "aspect").filter(
+        models.Q(school__isnull=False, is_base_spell=False)
+        | models.Q(aspect__isnull=False, is_divine_extra=True)
+    ).order_by("name", "grade", "pk")
+    if character is not None:
+        magic = character.get_magic_engine(refresh=True)
+        schools = {
+            e.school_id: e.level for e in magic._arcane_school_entries()
+        }
+        aspects = {e.aspect_id: e.level for e in magic._aspect_entries()}
+        rows = rows.exclude(pk__in=character.known_spells.values("spell_id"))
+        if aspects:
+            bindings = CharacterDivineEntity.objects.filter(
+                character=character,
+            ).values("entity_id")
+            rows = rows.filter(
+                models.Q(divine_entities__isnull=True)
+                | models.Q(divine_entities__in=bindings)
+                | models.Q(is_divine_extra=False)
+            ).distinct()
+    if schools is None and aspects is None:
+        return rows
+    eligible = models.Q(pk__in=[])
+    for key, level in (schools or {}).items():
+        if int(level) > 0:
+            eligible |= models.Q(school_id=key, grade__lte=level)
+    for key, level in (aspects or {}).items():
+        if int(level) > 0:
+            eligible |= models.Q(aspect_id=key, grade__lte=level)
+    return rows.filter(eligible)
+
+
+def validate_spell_choices(character, *, previous_ids=()):
+    from charsheet.models import CharacterTraitChoice
+
+    choices = CharacterTraitChoice.objects.filter(
+        character_trait__owner=character, selected_spell__isnull=False,
+    )
+    new = list(choices.exclude(pk__in=previous_ids).values_list(
+        "selected_spell_id", flat=True,
+    ))
+    if not new:
+        return
+    existing = choices.filter(pk__in=previous_ids).values("selected_spell_id")
+    available = bonus_spell_options(character).exclude(pk__in=existing)
+    if available.filter(pk__in=new).count() != len(new):
+        raise ValidationError(
+            "Wähle pro Vorteil einen unbekannten Zauber bis zur Stufe "
+            "der zugehörigen arkanen Schule oder des Aspekts."
+        )
+
+
 class MagicEngine:
     """Resolve magic progression, known spells, and casting for one character."""
 
@@ -553,6 +607,7 @@ class MagicEngine:
                 models.Q(trait__slug__in=BONUS_SPELL_TRAIT_SLUGS)
                 | models.Q(trait__name__in=BONUS_SPELL_TRAIT_NAMES)
             )
+            .exclude(trait__semantic_effects__target_domain="spell_grant")
         )
 
     def _has_bonus_spell_trait(self, *, planned_trait_levels: dict[str, int] | None = None) -> bool:
@@ -1350,12 +1405,34 @@ class MagicEngine:
                     "bonus_source": None,
                 })
 
+        modifiers = self.character.get_engine().modifier_engine
+        for effect in modifiers.collect_active_modifiers():
+            if effect.target_domain != "spell_grant":
+                continue
+            key = str(effect.target_key)
+            if not key.isdecimal():
+                continue
+            spell = Spell.objects.filter(pk=int(key)).first()
+            if not spell:
+                continue
+            if effect.metadata.get("choice_binding"):
+                level = (school_levels.get(spell.school_id, 0)
+                         if spell.school_id else
+                         valid_aspect_levels.get(spell.aspect_id, 0))
+                if level <= 0 or spell.grade > level:
+                    continue
+            desired_auto_spells.setdefault(spell.pk, {
+                "source_kind": CharacterSpell.SourceKind.SEMANTIC,
+                "bonus_source": None,
+            })
+
         existing_auto_entries = list(
             CharacterSpell.objects.filter(
                 character=self.character,
                 source_kind__in=(
                     CharacterSpell.SourceKind.BASE,
                     CharacterSpell.SourceKind.DIVINE_GRANTED,
+                    CharacterSpell.SourceKind.SEMANTIC,
                 ),
             ).select_related("spell")
         )
@@ -1651,6 +1728,11 @@ class MagicEngine:
         with transaction.atomic():
             character = Character.objects.select_for_update().get(pk=self.character.pk)
             engine = character.get_magic_engine(refresh=True)
+            if character.known_spells.filter(
+                spell_id=spell_id,
+                source_kind=CharacterSpell.SourceKind.SEMANTIC,
+            ).exists():
+                engine.sync_character_magic()
             result = engine.can_cast_spell(spell_id, cost_type=cost_type)
             if not result["ok"]:
                 return result
@@ -1978,6 +2060,8 @@ class MagicEngine:
     @staticmethod
     def _source_label_static(entry: CharacterSpell) -> str:
         """Static helper so spell tooltips can reuse source labels without an engine instance."""
+        if entry.source_kind == CharacterSpell.SourceKind.SEMANTIC:
+            return "Gewährter Zauber"
         if entry.source_kind == CharacterSpell.SourceKind.BASE:
             return "Basis"
         if entry.source_kind == CharacterSpell.SourceKind.ARCANE_FREE:

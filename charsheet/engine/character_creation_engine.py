@@ -405,6 +405,17 @@ class CharacterCreationEngine:
             for definition in self._relevant_choice_definitions(trait, level):
                 if definition.uses_target_options:
                     values = selected.get(definition.id, [])
+                    if definition.target_kind == "spell":
+                        # Divine aspects are bound after character creation.
+                        # Leave the decision open until that binding exists.
+                        if not values and self._has_pending_divine_aspects():
+                            continue
+                        options = definition.target_options(
+                            schools=self.phase_4_schools(),
+                            aspects=self.phase_4_aspects(),
+                        )
+                        if set(values) - {row["value"] for row in options}:
+                            return False
                     if (
                         len(values) > definition.max_choices
                         or len(values) != len(set(values))
@@ -474,6 +485,19 @@ class CharacterCreationEngine:
                         if value not in valid_resources:
                             return False
         return True
+
+    def _has_pending_divine_aspects(self):
+        from charsheet.constants import SCHOOL_DIVINE
+        from charsheet.engine.magic_engine import MagicEngine
+
+        schools = self.phase_4_schools()
+        return not self.phase_4_aspects() and any(
+            schools[str(school.pk)] > 0
+            and MagicEngine._school_matches_magic_type(school, SCHOOL_DIVINE)
+            for school in School.objects.select_related("type").filter(
+                pk__in=schools,
+            )
+        )
 
     def _phase_3_trait_choices_are_valid(self) -> bool:
         return self._trait_choices_are_valid("phase_3", Trait.TraitType.DIS)
@@ -2300,6 +2324,18 @@ class CharacterCreationEngine:
                     )
                 except ValidationError as error:
                     raise ValueError(" ".join(error.messages)) from error
+            if character.charactertrait_set.filter(
+                choices__selected_spell__isnull=False,
+            ).exists():
+                from charsheet.engine.magic_engine import (
+                    validate_spell_choices,
+                )
+
+                try:
+                    validate_spell_choices(character)
+                except ValidationError as error:
+                    raise ValueError(" ".join(error.messages)) from error
+                character.get_magic_engine(refresh=True).sync_character_magic()
             self.draft.delete()
 
             return character

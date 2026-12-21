@@ -1168,6 +1168,7 @@ class TraitChoiceDefinition(models.Model):
         ITEM_CATEGORY = "item_category", "Item Category"
         SPECIALIZATION = "specialization", "Specialization"
         TEXT = "text", "Free Text"
+        SPELL = "spell", "Zauber"
         ENTITY = "entity", "Other Entity"
 
     trait = models.ForeignKey(
@@ -1355,11 +1356,11 @@ class TraitChoiceDefinition(models.Model):
     def uses_target_options(self):
         return self.has_combined_targets or self.target_kind in {
             "skill", "skill_category", "language", "proficiency_group",
-            "derived_stat", "item", "item_category", "specialization",
+            "derived_stat", "item", "item_category", "specialization", "spell",
         } or (self.max_choices > 1
               and self.target_kind in {"attribute", "resource"})
 
-    def target_options(self):
+    def target_options(self, *, character=None, schools=None, aspects=None):
         """Offer typed targets using the existing choice storage fields."""
         options = []
         for kind in self.target_kinds:
@@ -1373,6 +1374,19 @@ class TraitChoiceDefinition(models.Model):
                         self.trait.slug, row.short_name,
                     )
                 ]
+            elif kind == "spell":
+                from charsheet.engine.magic_engine import bonus_spell_options
+
+                for row in bonus_spell_options(character, schools, aspects):
+                    options.append({
+                        "value": (f"spell:{row.pk}"
+                                  if self.has_combined_targets
+                                  else str(row.pk)),
+                        "label": str(row), "meta": "",
+                        "school": row.school_id, "aspect": row.aspect_id,
+                        "grade": row.grade,
+                    })
+                continue
             elif kind == "skill":
                 rows = Skill.objects.all()
                 if self.pk and self.allowed_skills.exists():
@@ -1417,11 +1431,20 @@ class TraitChoiceDefinition(models.Model):
 
     def target_selection_payload(self, value):
         value = str(value)
+        if self.target_kind == "spell" and not self.has_combined_targets:
+            from charsheet.engine.magic_engine import bonus_spell_options
+
+            if (not value.isdecimal() or len(value) > 18
+                    or not bonus_spell_options().filter(pk=value).exists()):
+                raise ValidationError("Ungültiger Zauber.")
+            return {"selected_spell_id": int(value)}
         if value not in {option["value"] for option in self.target_options()}:
             raise ValidationError("Ungültiges Auswahlziel.")
         kind = self.target_kind
         if self.has_combined_targets:
             kind, value = value.split(":", 1)
+        if kind == "spell":
+            return {"selected_spell_id": int(value)}
         if kind == "attribute":
             return {
                 "selected_attribute": Attribute.objects.get(short_name=value),
@@ -1715,6 +1738,9 @@ class CharacterTraitChoice(models.Model):
         related_name="character_trait_choices",
     )
     selected_item_category = models.CharField(max_length=30, blank=True, default="")
+    selected_spell = models.ForeignKey(
+        "charsheet.Spell", on_delete=models.PROTECT, null=True, blank=True,
+    )
     selected_specialization = models.ForeignKey(
         Specialization,
         on_delete=models.PROTECT,
@@ -1809,6 +1835,7 @@ class CharacterTraitChoice(models.Model):
             bool(self.selected_proficiency_group),
             self.selected_item_id is not None,
             bool(self.selected_item_category),
+            self.selected_spell_id is not None,
             self.selected_specialization_id is not None,
             bool(self.selected_text),
             self.selected_object_id is not None,
@@ -2029,6 +2056,7 @@ class CharacterTraitChoice(models.Model):
             TraitChoiceDefinition.TargetKind.PROFICIENCY_GROUP: "selected_proficiency_group",
             TraitChoiceDefinition.TargetKind.ITEM: "selected_item",
             TraitChoiceDefinition.TargetKind.ITEM_CATEGORY: "selected_item_category",
+            TraitChoiceDefinition.TargetKind.SPELL: "selected_spell",
             TraitChoiceDefinition.TargetKind.SPECIALIZATION: "selected_specialization",
             TraitChoiceDefinition.TargetKind.TEXT: "selected_text",
             TraitChoiceDefinition.TargetKind.ENTITY: "selected_content_type",
@@ -2062,6 +2090,7 @@ class CharacterTraitChoice(models.Model):
             "selected_proficiency_group",
             "selected_item",
             "selected_item_category",
+            "selected_spell",
             "selected_specialization",
             "selected_text",
             "selected_content_type",
@@ -2122,6 +2151,8 @@ class CharacterTraitChoice(models.Model):
             return self.selected_item.name
         if self.selected_item_category:
             return self.selected_item_category
+        if self.selected_spell_id:
+            return self.selected_spell.name
         if self.selected_specialization is not None:
             return self.selected_specialization.name
         if self.selected_text:
@@ -2236,6 +2267,8 @@ class CharacterTraitChoice(models.Model):
             return ("item", str(self.selected_item_id))
         if self.selected_item_category:
             return ("item_category", self.selected_item_category)
+        if self.selected_spell_id:
+            return ("spell_grant", str(self.selected_spell_id))
         if self.selected_specialization is not None:
             return ("specialization", str(self.selected_specialization_id))
         if self.selected_text:

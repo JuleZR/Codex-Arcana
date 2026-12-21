@@ -44,6 +44,7 @@ SEMANTIC_EFFECT_AREA_GROUPS = (
         "learning_slot", "school_level", "school_level_grant",
     )),
     ("Mächte & Spezialsysteme", (
+        "spell_grant",
         "spell_focus", "daemonic_power", "disallow_schools",
     )),
     ("Regeln & Sonderlogik", ("rule_flag",)),
