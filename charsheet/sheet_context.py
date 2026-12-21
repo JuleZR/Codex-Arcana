@@ -84,7 +84,7 @@ from charsheet.forms import (
 from charsheet.magic_effects import TEXT_TARGET_KIND, unpack_magic_effect_summary
 from charsheet.learning_progression import (
     build_learning_magic_groups, build_learning_progression_context,
-    trait_choice_field_name,
+    trait_choice_field_name, trait_purchases_as_ranks,
 )
 from charsheet.learning_rules import DEFAULT_SCHOOL_MAX_LEVEL, school_max_levels
 from charsheet.lesson_rules import (
@@ -1874,11 +1874,9 @@ def _serialize_item_semantic_effect_payload(
         payload["target_rule_flag"] = target_key
         payload["target_display"] = dict(RULE_FLAG_CHOICES).get(target_key, target_key)
         payload["value"] = 1
-    elif target_domain == "spell_grant":
-        payload["target_kind"] = "spell_grant"
-        payload["target_spell"] = target_key
-        spell = Spell.objects.filter(pk=target_key).first()
-        payload["target_display"] = spell.name if spell else target_key
+    elif target_domain == "spell_grant" and target_key == "bonus":
+        payload["target_kind"] = "bonus_spell"
+        payload["target_display"] = "Zusatzzauber"
     elif target_domain == "trait":
         payload["target_kind"] = "trait"
         payload["target_trait"] = target_key
@@ -2806,9 +2804,6 @@ def _build_character_item_magic_tooltip_rows(
             and value == 0
         ):
             return "", ""
-
-        if target_kind == "spell_grant":
-            return f"Zauber: {target_display}", target_display
 
         if target_kind == RULE_FLAG_TARGET_KIND:
             return target_display, target_display
@@ -6320,9 +6315,6 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
         affiliations = []
         guild_tooltip_labels = []
         for choice in entry.choices.all() if entry.pk else ():
-            if choice.selected_spell_id:
-                row["display_name"] += f" ({choice.selected_spell.name})"
-                continue
             if (
                 choice.selected_object_id is None
                 and not choice.custom_organization_name
@@ -9094,6 +9086,10 @@ def _build_learning_rows(
                       if entry.trait_id == trait.pk] + [None]
                      if trait.repeatable else
                      [character_trait_entries.get(trait.id)])
+        as_ranks = trait_purchases_as_ranks(trait)
+        if as_ranks:
+            owned_count = len(instances) - 1
+            instances = [None]
         for entry in instances:
             base_level = int(entry.trait_level) if entry else 0
             if (
@@ -9121,14 +9117,7 @@ def _build_learning_rows(
                     stored = list(entry.choices.filter(
                         definition=definition,
                     )) if entry else []
-                    options = definition.target_options(character=character)
-                    for choice in stored:
-                        if choice.selected_spell_id:
-                            options.append({
-                                "value": definition.selection_value(choice),
-                                "label": str(choice.selected_spell),
-                                "meta": "",
-                            })
+                    options = definition.target_options()
                     selected_values = {
                         definition.selection_value(choice) for choice in stored
                     }
@@ -9262,6 +9251,18 @@ def _build_learning_rows(
                 }
             )
 
+        if as_ranks:
+            trait_groups[group_name][-1].update(
+                slug=f"{trait.slug}:count",
+                name=trait.name,
+                base_level=owned_count,
+                is_owned=bool(owned_count),
+                repeatable=False,
+                max_level=None,
+                points_per_level=trait.cost_for_level(1),
+                points_by_level=[],
+            )
+
     magic_groups: OrderedDict[str, list[dict]] = OrderedDict()
     aspect_by_id = {
         aspect.id: aspect
@@ -9387,17 +9388,7 @@ def _build_learning_rows(
     ]
     magic_slot_summary["slot_table_columns"] = magic_slot_table_columns
     magic_slot_summary["slot_table_rows"] = magic_slot_rows
-    matrix_block_size = max(1, (len(magic_slot_table_columns) + 1) // 2)
-    magic_slot_summary["slot_table_blocks"] = [
-        {
-            "columns": magic_slot_table_columns[offset:offset + matrix_block_size],
-            "rows": [
-                {**row, "cells": row["cells"][offset:offset + matrix_block_size]}
-                for row in magic_slot_rows
-            ],
-        }
-        for offset in range(0, len(magic_slot_table_columns), matrix_block_size)
-    ]
+    magic_slot_summary["bonus_remaining"] = magic_engine.remaining_bonus_spells()
     magic_slot_summary["school_slot_sources"] = magic_school_slot_sources
     learn_magic_grade_filters = sorted({
         int(row["grade"])
@@ -10338,7 +10329,7 @@ def build_shop_panel_context(character):
         "shop_modifier_target_kind_choices": [
             ("trait", "Trait vergeben / erhöhen"),
             (TEXT_TARGET_KIND, "Text"),
-            ("spell_grant", "Zauber gewähren"),
+            ("bonus_spell", "Zusatzzauber"),
             ("spell_focus", "Fokus"),
             ("school_level", "Erlernte Schulstufen"),
             ("school_level_grant", "Schulstufen"),
@@ -10358,7 +10349,7 @@ def build_shop_panel_context(character):
             ("trait", "Trait vergeben / erhöhen"),
             (TEXT_TARGET_KIND, "Text"),
             ("counter", "Zähler"),
-            ("spell_grant", "Zauber gewähren"),
+            ("bonus_spell", "Zusatzzauber"),
             ("spell_focus", "Fokus"),
             ("school_level", "Erlernte Schulstufen"),
             ("school_level_grant", "Schulstufen"),

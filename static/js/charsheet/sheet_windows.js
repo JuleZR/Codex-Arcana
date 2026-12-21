@@ -9,7 +9,7 @@ const shopModules = () => Promise.all([
   import("./shop_menu.js?v=20261216-windows"),
   import("./item_form.js?v=20261221-spell-grants"),
 ]);
-const learningModule = () => import("./learning_menu.js?v=20261216-windows");
+const learningModule = () => import("./learning_menu.js?v=20261221-spell-slots");
 
 function bindLearning(module) {
   return module.initLearningMenu({ choiceWindowController: controller("learnChoiceWindow") });

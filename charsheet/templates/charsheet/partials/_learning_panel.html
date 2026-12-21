@@ -184,6 +184,7 @@
                       </button>
                     </div>
                     {% if learn_magic_tab_visible %}
+                      <div class="learn_magic_filters" role="group" aria-label="Zauber filtern">
                       <div class="learn_magic_filter_menu" data-learn-magic-source-filter-menu>
                         <button
                           type="button"
@@ -246,6 +247,7 @@
                             title="Grad filtern"
                             aria-label="Grad filtern"
                           >
+                            <svg class="learn_grade_all" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 3v18 M4.2 7.5l15.6 9 M4.2 16.5l15.6-9"/></svg>
                             <span class="learn_magic_filter_grade_icon" data-learn-magic-grade-filter-trigger-label aria-hidden="true">*</span>
                           </button>
                           <div class="learn_magic_filter_popover learn_magic_filter_popover--grades" data-learn-magic-grade-filter-popover hidden>
@@ -270,6 +272,7 @@
                           </div>
                         </div>
                       {% endif %}
+                      </div>
                     {% endif %}
                     </div>
                     <p class="learn_catalog_empty" data-learn-catalog-empty hidden>Keine Lernoptionen für diese Filter.</p>
@@ -712,7 +715,7 @@
                   data-tab-panel
                   hidden
                 >
-                  {% if learn_magic_slot_summary.total > 0 %}
+                  {% if learn_magic_slot_summary.total > 0 or learn_magic_slot_summary.bonus_remaining %}
                     <div
                       class="learn_magic_budget"
                       data-learn-magic-budget
@@ -770,20 +773,24 @@
                             {% endfor %}
                           </div>
                         {% endif %}
-                        {% if learn_magic_slot_summary.slot_table_rows %}
-                          {% for block in learn_magic_slot_summary.slot_table_blocks %}
-                          <table class="learn_magic_slot_table" data-learn-slot-table>
-                            {% if forloop.first %}<caption>Freie Zauber-Slots · Schulstufe / Aspektgrad</caption>{% endif %}
+                        {% if learn_magic_slot_summary.slot_table_rows or learn_magic_slot_summary.bonus_remaining %}
+                          <table class="learn_magic_slot_table" data-learn-slot-table aria-label="Freie Zauber-Slots">
+                            <caption>Freie Zauber-Slots{% if learn_magic_slot_summary.slot_table_rows %} · Schulstufe / Aspektgrad{% endif %}</caption>
                             <thead>
                               <tr>
                                 <th scope="col" aria-label="Schule / Aspekt"></th>
-                                {% for column in block.columns %}
-                                  <th scope="col" title="Schulstufe / Aspektgrad {{ column }}">{{ column }}</th>
-                                {% endfor %}
+                                {% if learn_magic_slot_summary.slot_table_rows %}
+                                  {% for column in learn_magic_slot_summary.slot_table_columns %}
+                                    <th scope="col" title="Schulstufe / Aspektgrad {{ column }}">{{ column }}</th>
+                                  {% endfor %}
+                                {% endif %}
+                                {% if learn_magic_slot_summary.bonus_remaining %}
+                                  <th scope="col" class="learn_bonus_slots" title="Gemeinsam für alle passenden Schulen und Aspekte">Zusatzzauber</th>
+                                {% endif %}
                               </tr>
                             </thead>
                             <tbody>
-                              {% for row in block.rows %}
+                              {% for row in learn_magic_slot_summary.slot_table_rows %}
                                 <tr data-learn-slot-row>
                                   <th scope="row" title="{{ row.label }}" aria-label="{{ row.label }}">
                                     <span class="learn_magic_slot_row_symbol" aria-hidden="true">
@@ -803,11 +810,22 @@
                                       {% endif %}
                                     </td>
                                   {% endfor %}
+                                  {% if forloop.first and learn_magic_slot_summary.bonus_remaining %}
+                                    <td class="learn_bonus_slots" rowspan="{{ learn_magic_slot_summary.slot_table_rows|length }}" data-learn-school-slot-card data-slot-source-key="bonus" data-slot-source-remaining="{{ learn_magic_slot_summary.bonus_remaining }}">
+                                      <span class="learn_magic_slot_cell_open" data-learn-school-slot-count>{{ learn_magic_slot_summary.bonus_remaining }}</span>
+                                    </td>
+                                  {% endif %}
+                                </tr>
+                              {% empty %}
+                                <tr>
+                                  <th scope="row">✦</th>
+                                  <td data-learn-school-slot-card data-slot-source-key="bonus" data-slot-source-remaining="{{ learn_magic_slot_summary.bonus_remaining }}">
+                                    <span class="learn_magic_slot_cell_open" data-learn-school-slot-count>{{ learn_magic_slot_summary.bonus_remaining }}</span>
+                                  </td>
                                 </tr>
                               {% endfor %}
                             </tbody>
                           </table>
-                          {% endfor %}
                         {% endif %}
                       </div>
                     </div>

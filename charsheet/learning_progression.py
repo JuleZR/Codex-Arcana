@@ -110,6 +110,19 @@ def race_choice_field_name(target_kind: str, definition_id: int) -> str:
     return f"{prefix}_race_{definition_id}"
 
 
+def trait_purchases_as_ranks(trait):
+    """Identical single-rank purchases share one learning card."""
+    return (
+        trait.repeatable and trait.min_level == trait.effective_max_level == 1
+        and not trait.has_specification
+        and not any(
+            choice.is_active
+            and choice.target_kind in TraitChoiceDefinition.TargetKind.values
+            for choice in trait.choice_definitions.all()
+        )
+    )
+
+
 def trait_choice_field_name(target_kind: str, trait_id: int, definition_id: int) -> str:
     """Return the POST field name for one trait-choice target."""
     prefix = (
@@ -357,6 +370,38 @@ def build_learning_magic_groups(
             )
         if group_rows:
             groups[group["name"]] = group_rows
+
+    remaining = engine.remaining_bonus_spells()
+    if remaining:
+        for spell in engine.bonus_spell_options():
+            owner = spell.school or spell.aspect
+            kind = "school" if spell.school_id else "aspect"
+            groups.setdefault("Zusatzzauber", []).append({
+                "kind": "magic_spell",
+                "spell_id": spell.pk,
+                "name": spell.name,
+                "owner_name": owner.name,
+                **_spell_owner_symbol_data(spell),
+                "filter_source_key": f"{kind}:{owner.pk}",
+                "filter_source_name": owner.name,
+                "slot_source_key": "bonus",
+                "slot_source_name": "Zusatzzauber",
+                "slot_source_remaining": remaining,
+                "slot_source_cost": 1,
+                "slot_cost": 0,
+                "learning_cost": 0,
+                "cost_label": "Frei",
+                "grade": spell.grade,
+                "grade_label": str(spell.grade),
+                "description": spell.description,
+                "search_tokens": (
+                    f"{spell.name} {owner.name} Grad {spell.grade} "
+                    "Zusatzzauber"
+                ).casefold(),
+                "cart_key": f"bonus:{spell.pk}",
+                "input_name": f"learn_bonus_spell_{spell.pk}",
+                "source_label": "Zusatzzauber",
+            })
 
     grant_rows = list(engine.get_divine_arcane_spell_choices())
     grant_remaining_by_entity = {
@@ -1225,9 +1270,7 @@ def build_learning_progression_context(
                     for choice in stored_choices
                 }
                 options = [
-                    option for option in definition.target_options(
-                        character=character,
-                    )
+                    option for option in definition.target_options()
                     if option["value"] not in selected_values
                 ]
             elif definition.target_kind == "attribute":

@@ -31,18 +31,6 @@ def semantic_wound_positions():
 
 
 @register.simple_tag
-def semantic_spell_targets():
-    from charsheet.models import Spell
-
-    return [
-        (spell.pk, str(spell))
-        for spell in Spell.objects.select_related(
-            "school", "aspect",
-        ).order_by("name")
-    ]
-
-
-@register.simple_tag
 def semantic_trait_targets():
     from charsheet.models import Trait
 

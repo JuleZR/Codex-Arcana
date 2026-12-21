@@ -114,10 +114,19 @@ body.creature-builder-page[data-builder-design="codex_os_27"] #creatureBuilderWo
 #learnWindow .learn_toolbar .shop_filter_input { flex: 1 1 200px; min-width: 0; }
 #learnWindow #learnGroupFilter { width: auto; max-width: 100%; min-height: 35px; padding: 0 8px; border: 1px solid #84684e; border-radius: 3px; background: #221b17; color: #ead9b9; }
 #learnWindow .learn_catalog_controls { display: flex; flex-flow: row nowrap; align-items: center; flex: 0 0 63px; width: 63px; min-width: 63px; gap: 0; }
-#learnWindow :is([data-learn-view], [data-learn-sort]) { display: grid; place-items: center; width: 32px; min-height: 35px; padding: 0; border: 1px solid #84684e; border-radius: 3px 0 0 3px; background: #221b17; color: #c9b294; }
-#learnWindow [data-learn-sort] { margin-left: -1px; border-radius: 0 3px 3px 0; }
-#learnWindow :is([data-learn-view], [data-learn-sort]):hover { background: #513b2c; color: #ffe2b6; }
-#learnWindow :is([data-learn-view="list"], [data-learn-sort]:not([data-learn-sort="default"])) { background: #6b4437; color: #ffe2b6; border-color: #d0a775; }
+#learnWindow :is([data-learn-view], [data-learn-sort], .learn_magic_filter_trigger, .learn_magic_filter_btn, .learn_magic_grade_filter_btn) { box-shadow: none; min-width: 32px; display: grid; place-items: center; width: 32px; min-height: 35px; padding: 0; border: 1px solid #84684e; border-radius: 3px 0 0 3px; background: #221b17; color: #c9b294; }
+#learnWindow .learn_magic_filters { display: flex; align-items: center; }
+#learnWindow .learn_magic_filters:not(:has(.learn_magic_filter_menu:not([hidden]))) { display: none; }
+#learnWindow .learn_magic_filter_menu:only-child .learn_magic_filter_trigger { border-radius: 3px; }
+#learnWindow .learn_magic_filter_menu:focus-within { z-index: 101; }
+#learnWindow .learn_magic_filter_trigger_icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+#learnWindow .learn_magic_filter_trigger.is-filtered .learn_grade_all,
+#learnWindow .learn_magic_filter_trigger:not(.is-filtered) .learn_magic_filter_grade_icon { display: none; }
+#learnWindow .learn_magic_filter_popover { padding: 5px; gap: 4px; background: #30251f; border: 1px solid #84684e; border-radius: 4px; box-shadow: 0 5px 14px #0006; }
+#learnWindow :is(.learn_magic_filter_btn, .learn_magic_grade_filter_btn) { border-radius: 3px; min-height: 32px; }
+#learnWindow [data-learn-sort], #learnWindow .learn_magic_filter_trigger--grade { margin-left: -1px; border-radius: 0 3px 3px 0; }
+#learnWindow :is([data-learn-view], [data-learn-sort], .learn_magic_filters button):is(:hover, :focus-visible) { background: #513b2c; color: #ffe2b6; }
+#learnWindow :is([data-learn-view="list"], [data-learn-sort]:not([data-learn-sort="default"]), .learn_magic_filter_trigger:is(.is-filtered, [aria-expanded="true"]), .learn_magic_filters button.is-active) { background: #6b4437; color: #ffe2b6; border-color: #d0a775; }
 #learnWindow .learn_tabs__panel { padding: 12px 18px 20px; }
 #learnWindow .shop_group { border: 0; margin-bottom: 26px; background: transparent; overflow: visible; }
 #learnWindow .learn_group_heading,
@@ -287,6 +296,8 @@ body.creature-builder-page[data-builder-design="codex_os_27"] #creatureBuilderWo
 #learnWindow .learn_magic_slot_table th, #learnWindow .learn_magic_slot_table td { display: table-cell; height: 36px; padding: 5px 3px; border: 0; color: #ebcaa0; vertical-align: middle; }
 #learnWindow .learn_magic_slot_table thead th { height: 28px; background: transparent; border-bottom: 1px solid #b08a5733; color: #bda17d; font: 500 11px "Segoe UI", sans-serif; }
 #learnWindow .learn_magic_slot_table tbody th { background: transparent; border-right: 1px solid #b08a5733; }
+#learnWindow .learn_magic_slot_table .learn_bonus_slots { width: 96px; border-left: 1px solid #b08a5733; }
+#learnWindow .learn_magic_slot_table .is-empty { opacity: .58; }
 #learnWindow .learn_magic_slot_table caption { padding-bottom: 8px; color: #c6ab8b; font-size: 12px; }
 #learnWindow .learn_magic_slot_cell_open { min-width: 28px; height: 26px; border-radius: 3px; background: #b08a5714; color: #ebcaa0; font: 600 14px "Segoe UI", sans-serif; }
 #learnWindow .learn_validation_hint { margin: 6px 0; font-size: 11px; }

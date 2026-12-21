@@ -1317,6 +1317,41 @@ function initLearningCart(form, cartBody, budgetEl, spentEl, remainingEl, valida
   return { clearCart, refreshTotals, addFromSource, getOfferCost };
 }
 
+function fitSpellSlotTable(form) {
+  const table = form.querySelector("[data-learn-slot-table]");
+  if (!table || typeof ResizeObserver === "undefined") return;
+  const rows = Array.from(table.rows);
+  const bonus = table.tHead.querySelector(".learn_bonus_slots");
+  const columns = rows[0].cells.length - 1 - (bonus ? 1 : 0);
+  if (columns < 2) return;
+  let second = null;
+  const observer = new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    if (!width) return;
+    // 34px for the school symbol, 28px per counter plus 6px padding.
+    const split = width < 36 + columns * 34 + (bonus?.offsetWidth || 0);
+    if (split === Boolean(second)) return;
+    if (split) {
+      second = table.cloneNode(false);
+      const head = second.createTHead();
+      const body = second.createTBody();
+      const start = 1 + Math.ceil(columns / 2);
+      for (const row of rows) {
+        const copy = row.cloneNode(false);
+        copy.append(row.cells[0].cloneNode(true), ...Array.from(row.cells).slice(start));
+        (row.parentElement === table.tHead ? head : body).append(copy);
+      }
+      table.after(second);
+    } else {
+      rows.forEach((row, index) => row.append(...Array.from(second.rows[index].cells).slice(1)));
+      second.remove();
+      second = null;
+    }
+  });
+  observer.observe(table.parentElement);
+  form.learningListeners.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+}
+
 let activeLearningListeners;
 
 export function initLearningMenu({ choiceWindowController = null } = {}) {
@@ -1340,6 +1375,7 @@ export function initLearningMenu({ choiceWindowController = null } = {}) {
   activeLearningListeners = new form.ownerDocument.defaultView.AbortController();
   form.learningListeners = { signal: activeLearningListeners.signal };
 
+  fitSpellSlotTable(form);
   const cartController = initLearningCart(form, cartBody, budgetEl, spentEl, remainingEl, validationHint, applyBtn);
   // Calculate once after both the plan and the pending choices are bound.
   initLearningChronicle(form, cartBody, cartController, { refresh: false });

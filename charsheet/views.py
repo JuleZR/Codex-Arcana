@@ -4339,7 +4339,6 @@ def _creation_target_choices(trait, choice_map, instance_key=None):
         for index in range(definition.max_choices):
             rows.append({
                 "id": f"{definition.pk}_slot_{index}",
-                "spell_choice": definition.target_kind == "spell",
                 "name": definition.name,
                 "selected": values[index] if index < len(values) else "",
                 "options": options,
@@ -5587,9 +5586,6 @@ def create_character(request):
                 ),
             }
         )
-    from charsheet.constants import SCHOOL_DIVINE
-    from charsheet.engine.magic_engine import MagicEngine
-
     phase_4_school_rows = []
     vampire_disallowed_school_ids = engine.vampire_disallowed_school_ids()
     for school in School.objects.select_related("type").order_by("name"):
@@ -5602,9 +5598,6 @@ def create_character(request):
                 "name": school.name,
                 "description": description,
                 "value": phase_4_schools.get(str(school.id), 0),
-                "is_divine": MagicEngine._school_matches_magic_type(
-                    school, SCHOOL_DIVINE,
-                ),
                 "counts_for_vampire_capacity": school.type.slug in {SCHOOL_ARCANE, SCHOOL_COMBAT},
             }
         )

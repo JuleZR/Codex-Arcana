@@ -229,7 +229,7 @@
       || fieldHasValue(root, "applies_outside_combat");
     var hasText = fieldHasValue(root, "notes") || fieldHasValue(root, "rules_text");
 
-    setRowVisible(root, "simple_target", !isChoiceBinding && !isMultiSkill && area.value !== "spell_focus");
+    setRowVisible(root, "simple_target", !isChoiceBinding && !isMultiSkill && !["spell_focus", "bonus_spell"].includes(area.value));
     setRowVisible(root, "target_schools", area.value === "spell_focus");
     setRowVisible(root, "target_aspects", area.value === "spell_focus");
     setFilteredSelectRowVisible(root, "simple_weapon_skills", hasWeaponSkillFilter);

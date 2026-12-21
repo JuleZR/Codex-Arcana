@@ -2646,7 +2646,7 @@ class Spell(models.Model):
 
 class CharacterSpell(models.Model):
     class SourceKind(models.TextChoices):
-        SEMANTIC = "semantic", "Gewährter Zauber"
+        BONUS = "bonus", "Zusatzzauber"
         ARCANE_FREE = "arcane_free", "Arcane Free Choice"
         ARCANE_EXTRA = "arcane_extra", "Arcane Extra Spell"
         ARCANE_BONUS = "arcane_bonus", "Arcane Bonus Spell"

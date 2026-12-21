@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -24,6 +25,7 @@ from charsheet.advanced_weapon_mastery import (
 from charsheet.learning_progression import build_learning_progression_context
 from charsheet.learning_progression import build_learning_magic_groups
 from charsheet.learning_progression import trait_choice_field_name
+from charsheet.learning_progression import trait_purchases_as_ranks
 from charsheet.learning_rules import (
     DEFAULT_SCHOOL_MAX_LEVEL,
     calc_attribute_total_cost,
@@ -823,6 +825,26 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
         for row in CharacterTrait.objects.filter(owner=character).select_related("trait")
     }
     trait_defs.update({key: row.trait for key, row in trait_rows.items()})
+    for field in list(post_data):
+        if not (field.startswith("learn_trait_add_")
+                and field.endswith(":count")):
+            continue
+        slug = field.removeprefix("learn_trait_add_").removesuffix(":count")
+        trait = trait_defs.get(slug)
+        if not trait or not trait_purchases_as_ranks(trait):
+            return "error", "Ungültiger Trait."
+        delta = _read_int(post_data, field, 0)
+        owned = sorted(
+            row.pk for row in trait_rows.values() if row.trait_id == trait.pk
+        )
+        limit = settings.DATA_UPLOAD_MAX_NUMBER_FIELDS
+        if delta < -len(owned) or (limit is not None and delta > limit):
+            return "error", "Ungültige Anzahl."
+        for index in range(abs(delta)):
+            instance = f"new-{index}" if delta > 0 else owned[-1 - index]
+            key = f"learn_trait_add_{slug}:instance:{instance}"
+            post_data[key] = "1" if delta > 0 else "-1"
+        post_data.pop(field)
     for field in post_data:
         if not str(field).startswith("learn_trait_add_"):
             continue
@@ -1477,6 +1499,7 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
     magic_spell_selection: set[int] = set()
     paid_arcane_spell_selection: set[int] = set()
     arcane_free_spell_selection: dict[int, tuple[int, int]] = {}
+    bonus_spells = set()
     divine_arcane_spell_selection: dict[int, int] = {}
     magic_input_keys = [
         str(key)
@@ -1535,8 +1558,13 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                 return "error", "Ein Zauber kann nur einmal gelernt werden."
             arcane_free_spell_selection[spell_id] = (school_id, granted_level)
         elif key.startswith("learn_bonus_spell_"):
-            if _read_int(post_data, key, 0) > 0:
-                return "error", "Zusatzzauber werden nicht mehr separat gelernt."
+            selected = _read_int(post_data, key, 0)
+            if not selected:
+                continue
+            match = re.fullmatch(r"learn_bonus_spell_(\d+)", key)
+            if not match or selected != 1:
+                return "error", "Ungültige Zusatzzauber-Auswahl."
+            bonus_spells.add(int(match.group(1)))
         elif key.startswith("learn_divine_arcane_spell_"):
             match = re.match(r"^learn_divine_arcane_spell_(\d+)_(\d+)$", key)
             if not match or _read_int(post_data, key, 0) <= 0:
@@ -1572,6 +1600,7 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
     ))
 
     has_magic_selections = any((
+        bonus_spells,
         magic_spell_selection,
         arcane_free_spell_selection,
         divine_arcane_spell_selection,
@@ -1590,9 +1619,6 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
     try:
         with transaction.atomic():
             edited_definitions = []
-            previous_spell_choices = set(CharacterTraitChoice.objects.filter(
-                character_trait__owner=character, selected_spell__isnull=False,
-            ).values_list("pk", flat=True))
             for entry in trait_rows.values():
                 if not entry.trait.repeatable:
                     continue
@@ -1608,19 +1634,6 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                         name == field or name.startswith(field + "_")
                         for name in post_data
                     ):
-                        if definition.target_kind == "spell":
-                            stored = entry.choices.filter(
-                                definition=definition,
-                            )
-                            values = {
-                                str(post_data[name]) for name in post_data
-                                if name.startswith(field + "_slot_")
-                                and post_data[name]
-                            }
-                            if values == {
-                                definition.selection_value(c) for c in stored
-                            }:
-                                continue
                         entry.choices.filter(definition=definition).delete()
                         edited_definitions.append((entry, definition))
             for short_name, add in attr_plan.items():
@@ -1649,11 +1662,6 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                     trait_rows[slug] = trait_row
                     if trait.repeatable:
                         for definition in trait.choice_definitions.all():
-                            if (definition.is_active
-                                    and definition.target_kind == "spell"):
-                                edited_definitions.append(
-                                    (trait_row, definition),
-                                )
                             kind = (
                                 "combined" if definition.uses_target_options
                                 else definition.target_kind
@@ -2112,13 +2120,23 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                     )
                 except (ValueError, SchoolPath.DoesNotExist):
                     raise LearningSubmissionError("Ungültige Laufbahnauswahl.")
+            if bonus_spells:
+                if (len(bonus_spells) > magic_engine.remaining_bonus_spells()
+                        or not bonus_spells.issubset(
+                            spell.pk
+                            for spell in magic_engine.bonus_spell_options()
+                        )):
+                    raise LearningSubmissionError(
+                        "Keine freie oder gültige Zusatzzauber-Auswahl.",
+                    )
+                for spell_id in sorted(bonus_spells):
+                    CharacterSpell.objects.create(
+                        character=character, spell_id=spell_id,
+                        source_kind=CharacterSpell.SourceKind.BONUS,
+                    )
+
             progression_summary = _apply_progression_choices(
                 character, post_data, magic_engine=magic_engine,
-            )
-            from charsheet.engine.magic_engine import validate_spell_choices
-
-            validate_spell_choices(
-                character, previous_ids=previous_spell_choices,
             )
             for entry, definition in edited_definitions:
                 if not CharacterTrait.objects.filter(pk=entry.pk).exists():
@@ -2308,6 +2326,7 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
         len(magic_spell_selection)
         + len(arcane_free_spell_selection)
         + len(divine_arcane_spell_selection)
+        + len(bonus_spells)
     )
     if learned_spell_count:
         parts.append(f"{learned_spell_count} Zauber gelernt")

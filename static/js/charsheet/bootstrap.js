@@ -4,7 +4,7 @@ import { initStandardFloatingWindows } from "./window_manager.js?v=20261030-shop
 import { initLeftTools } from "./left_tools.js?v=20261027-mobile-glass-bar";
 import { initReputationPanel } from "./reputation_panel.js?v=20261004-artifact-investment";
 import { initFireflies } from "./fireflies.js";
-import { initSheetWindows } from "./sheet_windows.js?v=20261221-spell-grants";
+import { initSheetWindows } from "./sheet_windows.js?v=20261221-spell-slots";
 import { initSkillSpecModal } from "./skill_spec_modal.js";
 import { initTechniqueSpecModal } from "./technique_spec_modal.js?v=20261018-specification-title";
 import { initTraitSpecModal } from "./trait_spec_modal.js?v=20261030-lineage-title";

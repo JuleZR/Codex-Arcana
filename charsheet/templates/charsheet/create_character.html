@@ -713,7 +713,7 @@
                             <table class="dashboard_table phase2_shop_table">
                               <tbody>
                                 {% for row in phase_4_school_rows %}
-                                  <tr data-phase4-source {% if row.is_divine %}data-divine-school {% endif %}data-kind="school" data-key="school:{{ row.id }}" data-id="{{ row.id }}" data-name="{{ row.name }}" data-vampire-capacity="{% if row.counts_for_vampire_capacity %}1{% else %}0{% endif %}" data-phase4-search="{{ row.name|lower }} schule school" tabindex="0" role="button" aria-label="{{ row.name }} hinzufuegen">
+                                  <tr data-phase4-source data-kind="school" data-key="school:{{ row.id }}" data-id="{{ row.id }}" data-name="{{ row.name }}" data-vampire-capacity="{% if row.counts_for_vampire_capacity %}1{% else %}0{% endif %}" data-phase4-search="{{ row.name|lower }} schule school" tabindex="0" role="button" aria-label="{{ row.name }} hinzufuegen">
                                     <td>{{ row.name }}</td>
                                     <td class="phase2_lang_meta">8 Punkte / Level</td>
                                   </tr>
@@ -2420,45 +2420,6 @@
             }
           };
 
-          const refreshSpellChoices = function () {
-            const levels = new Map();
-            const choices = [];
-            for (const row of getRows()) {
-              if (row.dataset.kind === "school") {
-                levels.set(row.dataset.key, toInt(row.querySelector("[data-phase4-value]").value, 0));
-              }
-              if (row.dataset.kind !== "adv") continue;
-              for (const def of safelyParseJsonArray(row.dataset.attributeChoiceDefs || "[]")) {
-                if (!def.spell_choice) continue;
-                const slug = row.dataset.key.slice(4);
-                const select = document.getElementsByName("adv_choice_" + slug + "_" + def.id)[0];
-                if (select) choices.push({select, options: def.options});
-              }
-            }
-            const divine = Array.from(document.querySelectorAll("[data-divine-school]")).some(
-              source => levels.get(source.dataset.key) > 0
-            );
-            for (const {select, options} of choices) {
-              select.options[0].textContent = divine
-                ? "Nach der Aspektwahl im Lernmenü auswählen"
-                : "Zauber wählen";
-              const allowed = new Set(options.filter(spell => {
-                const level = levels.get("school:" + spell.school) || 0;
-                return level > 0 && spell.grade <= level;
-              }).map(spell => spell.value));
-              if (!allowed.has(select.value)) select.value = "";
-              for (const option of select.options) {
-                if (!option.value) continue;
-                const duplicate = choices.some(other => other.select !== select && other.select.value === option.value);
-                option.hidden = option.disabled = !allowed.has(option.value) || duplicate;
-              }
-            }
-          };
-
-          document.addEventListener("change", function (event) {
-            if (event.target.matches("[data-phase4-adv-choice]")) refreshSpellChoices();
-          });
-
           const refreshTotals = function () {
             const hasVampire = getRows().some(function (row) {
               const anchor = row.querySelector('input[name="adv_adv_vampire"]');
@@ -2497,7 +2458,6 @@
               vampireCostValue.textContent = String(vampireCost);
             }
             refreshVampireCapacity();
-            refreshSpellChoices();
 
             const advBudget = toInt(phase4AdvBudgetValue.textContent, 0);
             const restBudget = totalBudgetBase - advSpent;
