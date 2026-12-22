@@ -213,22 +213,28 @@ def current_wound_stage(engine) -> tuple[str, int | None]:
     return ("Tod", 0)
 
 
+def modified_wound_penalty(stage, penalty, modifier):
+    """Incapacitation and coma have no numeric wound adjustment."""
+    if stage in {"Ausser Gefecht", "Außer Gefecht", "Koma", "Tod"}:
+        return penalty
+    return penalty + modifier
+
+
 def current_wound_penalty(engine) -> int:
     """Return the effective wound penalty after ignore effects."""
-    penalty = engine.current_wound_stage()[1]
-    if penalty is None:
-        return 0
     if engine.is_wound_penalty_ignored():
         return 0
-    return penalty + engine._resolve_stat_modifiers(WOUND_PENALTY_MOD)
+    return current_wound_penalty_raw(engine)
 
 
 def current_wound_penalty_raw(engine) -> int:
     """Return the raw wound penalty without ignore effects."""
-    penalty = engine.current_wound_stage()[1]
+    stage, penalty = engine.current_wound_stage()
     if penalty is None:
         return 0
-    return penalty + engine._resolve_stat_modifiers(WOUND_PENALTY_MOD)
+    return modified_wound_penalty(
+        stage, penalty, engine._resolve_stat_modifiers(WOUND_PENALTY_MOD),
+    )
 
 
 def is_wound_penalty_ignored(engine) -> bool:

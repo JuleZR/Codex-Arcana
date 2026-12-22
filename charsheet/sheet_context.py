@@ -57,6 +57,7 @@ from charsheet.constants import (
     WEAPON_MANEUVER_DAMAGE,
     WEAPON_MASTERY_BONUS,
     WEAPON_MASTERY_EFFECT_DESCRIPTION,
+    WOUND_PENALTY_MOD,
     WOUND_STAGE_POSITION_CHOICES,
 )
 from charsheet.sheet_loading import is_loading_sheet, sheet_input
@@ -65,6 +66,7 @@ from charsheet.semantic_effect_ui import (
 )
 from charsheet.engine import BattleCalculatorEngine, CharacterEngine, ItemEngine
 from charsheet.engine.character_carry import CARRY_ATTRIBUTES
+from charsheet.engine.character_combat import modified_wound_penalty
 from charsheet.engine.creature_engine import CreatureEngine, sync_character_creatures
 from charsheet.engine.magic_engine import _spell_owner_accent
 from charsheet.modifiers.targets import TargetResolver
@@ -1300,6 +1302,21 @@ def _mix_hex_color(start_hex: str, end_hex: str, ratio: float) -> str:
     return "#{:02x}{:02x}{:02x}".format(*mixed)
 
 
+def _damage_gauge_thresholds(engine):
+    """Use the same penalties for segment labels and live damage changes."""
+    thresholds = engine.wound_thresholds()
+    modifier = engine.modifier_total_for_stat(WOUND_PENALTY_MOD)
+    rows = [
+        {
+            "threshold": limit,
+            "stage": stage,
+            "penalty": modified_wound_penalty(stage, penalty, modifier),
+        }
+        for limit, (stage, penalty) in sorted(thresholds.items())
+    ]
+    return rows, max(thresholds, default=0)
+
+
 def _build_damage_gauge_data(
     current_damage: int,
     threshold_rows: list[dict[str, int | str]],
@@ -1371,7 +1388,10 @@ def _build_damage_gauge_data(
         interval_segments[-1]["end_value"] = float(damage_max)
 
     first_danger_index = next(
-        (index for index, segment in enumerate(interval_segments) if int(segment["penalty"]) < 0),
+        (
+            index for index, segment in enumerate(interval_segments)
+            if int(segment["penalty"]) < 0
+        ),
         len(interval_segments),
     )
 
@@ -9593,12 +9613,9 @@ def build_temporary_attribute_context(
         can_act_while_out_of_action
         and current_wound_stage in {"Ausser Gefecht", "Außer Gefecht"}
     )
-    wound_threshold_data = engine.wound_thresholds()
-    wound_threshold_rows = [
-        {"threshold": threshold, "stage": stage, "penalty": penalty}
-        for threshold, (stage, penalty) in sorted(wound_threshold_data.items())
-    ]
-    current_damage_max = max(wound_threshold_data.keys()) if wound_threshold_data else 0
+    wound_threshold_rows, current_damage_max = _damage_gauge_thresholds(
+        engine,
+    )
     damage_gauge = _build_damage_gauge_data(
         current_damage=character.current_damage,
         threshold_rows=wound_threshold_rows,
@@ -9894,12 +9911,9 @@ def build_item_semantic_effect_partial_context(
             can_act_while_out_of_action
             and current_wound_stage in {"Ausser Gefecht", "Außer Gefecht"}
         )
-        wound_threshold_data = engine.wound_thresholds()
-        wound_threshold_rows = [
-            {"threshold": threshold, "stage": stage, "penalty": penalty}
-            for threshold, (stage, penalty) in sorted(wound_threshold_data.items())
-        ]
-        current_damage_max = max(wound_threshold_data.keys()) if wound_threshold_data else 0
+        wound_threshold_rows, current_damage_max = _damage_gauge_thresholds(
+            engine,
+        )
         damage_gauge = _build_damage_gauge_data(
             current_damage=character.current_damage,
             threshold_rows=wound_threshold_rows,
@@ -10555,12 +10569,9 @@ def build_character_sheet_context(
         and current_wound_stage in {"Ausser Gefecht", "Außer Gefecht"}
     )
 
-    wound_threshold_data = engine.wound_thresholds()
-    wound_threshold_rows = [
-        {"threshold": threshold, "stage": stage, "penalty": penalty}
-        for threshold, (stage, penalty) in sorted(wound_threshold_data.items())
-    ]
-    current_damage_max = max(wound_threshold_data.keys()) if wound_threshold_data else 0
+    wound_threshold_rows, current_damage_max = _damage_gauge_thresholds(
+        engine,
+    )
     damage_gauge = _build_damage_gauge_data(
         current_damage=character.current_damage,
         threshold_rows=wound_threshold_rows,

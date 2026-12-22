@@ -1,6 +1,11 @@
 <div class="p2_panel p2_damage" id="sheetDamagePanel">
   <h2>Schaden</h2>
   {{ wound_threshold_rows|json_script:"damage-wound-thresholds-data" }}
+  <style>
+    {% for segment in damage_gauge_segments %}
+      #sheetDamagePanel .damage_stage_value[data-stage="{{ segment.stage }}"]:not(.is-disabled) { color: {{ segment.color }}; }
+    {% endfor %}
+  </style>
   <div class="damage_display">
     <div
       class="damage_gauge"
