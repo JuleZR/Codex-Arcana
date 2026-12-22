@@ -259,12 +259,14 @@ function positionMenuPanel(menu) {
   const panelRect = panel.getBoundingClientRect();
   const maxLeft = Math.max(12, window.innerWidth - panelRect.width - 12);
   const left = Math.min(Math.max(12, triggerRect.right - panelRect.width), maxLeft);
-  const top = Math.min(
-    Math.max(12, triggerRect.bottom + 4),
-    Math.max(12, window.innerHeight - panelRect.height - 12),
-  );
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
+  const maxTop = Math.max(12, window.innerHeight - panelRect.height - 12);
+  const below = triggerRect.bottom + 4;
+  const above = triggerRect.top - panelRect.height - 4;
+  const top = below > maxTop && above >= 12 ? above : Math.min(Math.max(12, below), maxTop);
+  // Client rects use viewport pixels, but fixed offsets inherit the sheet zoom.
+  const zoom = panel.currentCSSZoom || 1;
+  panel.style.left = `${left / zoom}px`;
+  panel.style.top = `${top / zoom}px`;
 }
 
 function openMenu(menu) {

@@ -1444,8 +1444,13 @@
     --fullhd-content-scale: 0.86;
     --page-gap: 12px;
     --sheet-page-width-effective: calc(735px * var(--fullhd-page-scale, 1));
-    --sheet-page-top: max(16px, calc((100dvh - 1039.5px * var(--fullhd-page-scale, 1)) / 2));
+    --sheet-page-height-effective: calc(1039.5px * var(--fullhd-page-scale, 1));
+    --sheet-page-top: max(16px, calc((100dvh - var(--sheet-page-height-effective)) / 2));
     --sheet-side-left: max(8px, calc(50vw + (var(--sheet-side-panel-width) + 20px) / 2 - var(--sheet-page-width-effective) - var(--page-gap) / 2 - var(--sheet-side-panel-width) - 20px));
+  }
+
+  .charsheet-page .sheet-side-stack {
+    --page-height: var(--sheet-page-height-effective);
   }
 
   .charsheet-page .book-spread {
