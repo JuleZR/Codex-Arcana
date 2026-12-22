@@ -27,6 +27,9 @@ def build_trait_validator(engine, trait_type: str, *, max_disadvantage_cp: int |
         )
         rules[trait.slug] = TraitBuildRule(
             slug=trait.slug,
+            available_for_gender=trait.is_available_for_gender(
+                engine.character.gender,
+            ),
             available_for_race=trait.is_available_for_race(
                 engine.character.race_id
             ),

@@ -29,6 +29,7 @@ from ..constants import (
 )
 from .core import (
     Attribute,
+    CharacterGender,
     Country,
     DamageSource,
     Language,
@@ -46,9 +47,7 @@ from .progression import Specialization
 class Character(models.Model):
     """A persisted player character with progression and status data."""
 
-    class Gender(models.TextChoices):
-        M = "männlich", "Männlich"
-        W = "weiblich", "Weiblich"
+    Gender = CharacterGender
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=100, db_index=True)
@@ -1023,6 +1022,13 @@ class CharacterTrait(models.Model):
                 owner_id=self.owner_id, trait_id=self.trait_id,
             ).exclude(pk=self.pk).exists():
                 raise ValidationError({"trait": "Trait bereits erworben."})
+        if (
+            self.trait_id and self.owner_id
+            and not self.trait.is_available_for_gender(self.owner.gender)
+        ):
+            raise ValidationError({
+                "trait": "Dieser Trait ist für das Geschlecht nicht erlaubt.",
+            })
         if (
             self.trait_id and self.owner_id
             and not self.trait.is_available_for_race(self.owner.race_id)

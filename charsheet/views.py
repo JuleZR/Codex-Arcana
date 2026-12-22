@@ -5302,6 +5302,8 @@ def create_character(request):
     ).order_by("name")
     for trait in disadvantage_traits:
         for instance_key in _creation_trait_keys(trait, phase_3_values):
+            if not trait.is_available_for_gender(engine.gender):
+                continue
             if not trait.is_available_for_race(engine.race.pk):
                 continue
             description = (trait.description or "").replace("\r\n", "\n").replace("\r", "\n")
@@ -5391,6 +5393,8 @@ def create_character(request):
     ).order_by("name")
     for trait in advantage_traits:
         for instance_key in _creation_trait_keys(trait, phase_4_values):
+            if not trait.is_available_for_gender(engine.gender):
+                continue
             if not trait.is_available_for_race(engine.race.pk):
                 continue
             description = (trait.description or "").replace("\r\n", "\n").replace("\r", "\n")

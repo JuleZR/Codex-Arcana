@@ -488,10 +488,23 @@ def _build_magic_modifier_payload(target_kind: str, raw_value, row_data) -> dict
         payload["target_slug"] = "bonus"
     elif target_kind == "trait":
         slug = str(row_data.get("target_trait") or "").strip()
-        if not Trait.objects.filter(slug=slug).exists():
+        gender = str(row_data.get("trait_gender") or "").strip()
+        if gender and gender not in Character.Gender.values:
+            raise ValidationError({
+                "magic_modifier_payloads": "Ungültiges Geschlecht.",
+            })
+        trait = Trait.objects.filter(slug=slug).first()
+        if not trait:
             raise ValidationError({
                 "magic_modifier_payloads": "Bitte einen Trait auswählen.",
             })
+        if gender and not trait.is_available_for_gender(gender):
+            raise ValidationError({
+                "magic_modifier_payloads": (
+                    "Das Geschlecht ist für diesen Trait nicht erlaubt."
+                ),
+            })
+        payload["trait_gender"] = gender
         payload["target_slug"] = slug
     elif target_kind == TARGET_KIND_SKILL:
         skill_ids = _positive_int_list(row_data.get("target_skills"))
@@ -969,6 +982,8 @@ def _magic_payload_to_semantic_effect_kwargs(payload: dict[str, object]) -> dict
         "legacy_target_slug": target_slug,
         "base_item_effect_id": payload.get("base_item_effect_id"),
     }
+    if target_kind == "trait":
+        metadata["trait_gender"] = payload.get("trait_gender")
     if target_kind == "school_level_grant":
         metadata["include_unlearned_schools"] = True
     if target_kind == "spell_focus" and payload.get("focus_targets"):
@@ -1058,6 +1073,10 @@ def _semantic_effect_matches_magic_payload(
 
     current_metadata = dict(effect.metadata or {})
     incoming_metadata = dict(kwargs.get("metadata") or {})
+    if current_metadata.get("trait_gender") != incoming_metadata.get(
+        "trait_gender",
+    ):
+        return False
     if current_metadata.get("focus_targets", []) != incoming_metadata.get(
         "focus_targets", [],
     ):
@@ -1249,6 +1268,7 @@ def _save_magic_modifiers(*, source_model, source_id: int, magic_modifier_payloa
             "target_specialization_id",
             "legacy_target_kind",
             "legacy_target_slug",
+            "trait_gender",
             "include_unlearned_schools",
             "base_item_effect_id",
             "condition_text",

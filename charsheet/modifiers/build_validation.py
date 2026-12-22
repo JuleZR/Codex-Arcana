@@ -24,6 +24,7 @@ class TraitBuildRule:
     cap_groups: tuple[str, ...] = ()
     creation_only: bool = True
     available_for_race: bool = True
+    available_for_gender: bool = True
 
     def total_cp_cost(self, rank: int) -> int:
         """Return cumulative CP cost for the selected rank."""
@@ -80,6 +81,15 @@ class CharacterBuildValidator:
             rule = self.rules.get(slug)
             if rule is None:
                 continue
+            if not rule.available_for_gender:
+                issues.append(BuildValidationIssue(
+                    code="gender_restricted",
+                    message=(
+                        f"Trait '{slug}' ist für dieses Geschlecht "
+                        "nicht erlaubt."
+                    ),
+                    related_slugs=(slug,),
+                ))
             if not rule.available_for_race:
                 issues.append(BuildValidationIssue(
                     code="race_restricted",

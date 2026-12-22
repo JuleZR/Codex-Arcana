@@ -8916,7 +8916,7 @@ class TraitAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
         "rule_support_level",
     )
     search_fields = ("name", "slug")
-    list_filter = ("trait_type", "has_specification")
+    list_filter = ("trait_type", "has_specification", "allowed_gender")
     ordering = ("trait_type", "name")
     inlines = (
         TraitSpecificationOptionInline,
@@ -8938,6 +8938,7 @@ class TraitAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
                     "repeatable",
                     "allow_repeated_choice_targets",
                     "allowed_races",
+                    "allowed_gender",
                     "name_display_mode",
                     "points_by_level",
                     ("min_level", "max_level"),

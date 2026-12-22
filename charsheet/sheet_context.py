@@ -1880,6 +1880,7 @@ def _serialize_item_semantic_effect_payload(
     elif target_domain == "trait":
         payload["target_kind"] = "trait"
         payload["target_trait"] = target_key
+        payload["trait_gender"] = metadata.get("trait_gender", "")
         trait = Trait.objects.filter(slug=target_key).first()
         payload["target_display"] = trait.name if trait else target_key
     elif target_domain == "attribute":
@@ -9083,6 +9084,8 @@ def _build_learning_rows(
     ).order_by(
         "trait_type", "name"
     ):
+        if not trait.is_available_for_gender(character.gender):
+            continue
         if not trait.is_available_for_race(character.race_id):
             continue
         instances = ([entry for entry in character_trait_instances

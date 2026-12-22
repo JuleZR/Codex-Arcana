@@ -956,6 +956,7 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
         payload.target_item_category = String(row.querySelector("[data-magic-target-select='item_category']")?.value || "").trim();
       } else if (targetKind === "trait") {
         payload.target_trait = row.querySelector("[data-magic-target-select='trait']")?.value || "";
+        payload.trait_gender = row.querySelector("[data-trait-gender]")?.value || "";
       } else if (targetKind === "specialization") {
         payload.target_specialization = String(row.querySelector("[data-magic-target-select='specialization']")?.value || "").trim();
       } else if (targetKind === "spell_focus") {
@@ -1150,6 +1151,8 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
       row.dataset.counterValue = String(initialPayload.counter_value || 0);
       const counterLabel = row.querySelector("[data-magic-counter-label]");
       if (counterLabel) counterLabel.value = initialPayload.rules_text || "";
+      const traitGender = row.querySelector("[data-trait-gender]");
+      if (traitGender) traitGender.value = initialPayload.trait_gender || "";
       for (const bound of ["min", "max"]) {
         const input = row.querySelector(`[data-magic-counter-${bound}]`);
         if (input) input.value = initialPayload[`counter_${bound}`] ?? "";

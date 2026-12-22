@@ -364,6 +364,11 @@ class OrganizationTypeRank(models.Model):
         )
 
 
+class CharacterGender(models.TextChoices):
+    M = "männlich", "Männlich"
+    W = "weiblich", "Weiblich"
+
+
 class Trait(models.Model):
     """Advantage or disadvantage definition with level bounds."""
 
@@ -387,6 +392,10 @@ class Trait(models.Model):
         help_text=(
             "Dasselbe Ziel in mehreren Instanzen dieses Traits erlauben."
         ),
+    )
+    allowed_gender = models.CharField(
+        "Erlaubtes Geschlecht", max_length=15, blank=True, default="",
+        choices=[("", "Alle"), *CharacterGender.choices],
     )
     allowed_races = models.ManyToManyField(
         Race,
@@ -467,6 +476,9 @@ class Trait(models.Model):
                     "starting with 0 for level 0."
                 ),
             })
+
+    def is_available_for_gender(self, gender):
+        return not self.allowed_gender or self.allowed_gender == gender
 
     def is_available_for_race(self, race_id):
         """Unrestricted traits are available to every race."""

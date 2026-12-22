@@ -362,7 +362,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (targetKind === "movement") payload.target_movement = target?.value || "";
         if (targetKind === "item") payload.target_item = target?.value || "";
         if (targetKind === "item_category") payload.target_item_category = target?.value || "";
-        if (targetKind === "trait") payload.target_trait = target?.value || "";
+        if (targetKind === "trait") {
+          payload.target_trait = target?.value || "";
+          payload.trait_gender = row.querySelector("[data-trait-gender]")?.value || "";
+        }
         if (targetKind === "specialization") payload.target_specialization = target?.value || "";
         if (targetKind === "spell_focus") payload.target_schools = Array.from(
           row.querySelector("[data-effect-condition-focus]")?.selectedOptions || [],
@@ -614,7 +617,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (kind === "movement") payload.target_movement = target;
         if (kind === "item") payload.target_item = target;
         if (kind === "item_category") payload.target_item_category = target;
-        if (kind === "trait") payload.target_trait = target;
+        if (kind === "trait") {
+          payload.target_trait = target;
+          payload.trait_gender = row.querySelector("[data-trait-gender]")?.value || "";
+        }
         if (kind === "specialization") payload.target_specialization = target;
         if (kind === "spell_focus") payload.target_schools = Array.from(
           row.querySelector("[data-effect-condition-focus]")?.selectedOptions || [],
@@ -721,6 +727,8 @@ document.addEventListener("DOMContentLoaded", () => {
       row.dataset.counterValue = String(payload.counter_value || 0);
       const counterLabel = row.querySelector("[data-effect-counter-label]");
       if (counterLabel) counterLabel.value = payload.rules_text || "";
+      const traitGender = row.querySelector("[data-trait-gender]");
+      if (traitGender) traitGender.value = payload.trait_gender || "";
       for (const bound of ["min", "max"]) {
         const input = row.querySelector(`[data-effect-counter-${bound}]`);
         if (input) input.value = payload[`counter_${bound}`] ?? "";

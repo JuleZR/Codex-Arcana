@@ -785,6 +785,7 @@ class ModifierEngine:
             modifier
             for modifier in expanded
             if modifier is not None and modifier.applies(context) and TargetResolver.matches_context(modifier, context)
+            and self._matches_trait_gender(modifier)
             and self._modifier_matches_race_condition(modifier, context)
             and self._modifier_matches_school_condition(modifier, context)
         ]
@@ -792,6 +793,18 @@ class ModifierEngine:
         if not context:
             self._active_modifiers_cache = result
         return result
+
+    def _matches_trait_gender(self, modifier):
+        if modifier.target_domain != TargetDomain.TRAIT:
+            return True
+        if self.character_engine is None:
+            return True
+        gender = self.character_engine.character.gender
+        required = modifier.metadata.get("trait_gender")
+        if required and required != gender:
+            return False
+        trait = self.effective_trait_definitions.get(modifier.target_key)
+        return trait is None or trait.is_available_for_gender(gender)
 
     def _effective_trait_modifiers(self, base_modifiers):
         """Resolve temporary trait ranks without changing purchased traits."""
@@ -826,6 +839,7 @@ class ModifierEngine:
                 )
             pending.difference_update(definitions)
 
+        self.effective_trait_definitions = definitions
         levels = {}
         resolving = set()
         resolvers = {}
@@ -877,6 +891,7 @@ class ModifierEngine:
             candidates = [
                 effect for effect in candidates
                 if effect.applies({})
+                and self._matches_trait_gender(effect)
                 and resolver._modifier_matches_race_condition(effect)
                 and resolver._modifier_matches_school_condition(effect)
             ]
@@ -913,7 +928,6 @@ class ModifierEngine:
                 )
         self.effective_trait_levels = levels
         self.effective_trait_instance_levels = instance_levels
-        self.effective_trait_definitions = definitions
         self._effective_trait_modifiers_cache = modifiers
         return modifiers
 

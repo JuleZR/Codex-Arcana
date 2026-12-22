@@ -101,6 +101,10 @@ class CharacterCreationEngine:
         }
         return resolved if resolved in valid_values else 0
 
+    @property
+    def gender(self):
+        return (self.state.get("meta") or {}).get("gender") or ""
+
     def starting_experience(self) -> int:
         meta = self.state.get("meta", {}) or {}
         return self.resolve_starting_experience(
@@ -1645,6 +1649,9 @@ class CharacterCreationEngine:
             rules[trait.slug] = TraitBuildRule(
                 slug=trait.slug,
                 available_for_race=trait.is_available_for_race(self.race.pk),
+                available_for_gender=trait.is_available_for_gender(
+                    self.gender,
+                ),
                 cp_cost=(
                     int(trait.points_per_level)
                     if trait_type == Trait.TraitType.ADV

@@ -29,6 +29,14 @@
         <label class="sl-editor-field shop_item_form_row" data-effect-target="attribute" data-magic-target-row="attribute" hidden><span>Attribut</span><select data-magic-target-select="attribute">{% for value,label in magic_editor_attribute_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
         <label class="sl-editor-field shop_item_form_row" data-effect-target="stat" data-magic-target-row="stat" hidden><span>Wert</span><select data-magic-target-select="stat">{% for value,label in magic_editor_stat_choices|semantic_stat_targets:"derived_stat" %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
         <label class="sl-editor-field shop_item_form_row" data-effect-target="trait" data-magic-target-row="trait" hidden><span>Trait</span><select data-magic-target-select="trait">{% for value,label in trait_targets %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+        {% semantic_trait_genders as trait_genders %}
+        <label class="sl-editor-field shop_item_form_row" data-effect-target="trait" data-magic-target-row="trait" hidden>
+          <span>Geschlecht</span>
+          <select data-trait-gender>
+            <option value="">Alle</option>
+            {% for value,label in trait_genders %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select>
+        </label>
         <label class="sl-editor-field shop_item_form_row" data-effect-target="combat" data-magic-target-row="combat" hidden><span>Kampfwert</span><select data-magic-target-select="combat">{% for value,label in magic_editor_stat_choices|semantic_stat_targets:"combat" %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
         <label class="sl-editor-field shop_item_form_row" data-effect-target="wound_stage" data-magic-target-row="wound_stage" hidden><span>Position</span><select data-magic-target-select="wound_stage" required><option value="">Bitte Position w&auml;hlen</option>{% for value,label in wound_positions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
         <label class="sl-editor-field shop_item_form_row" data-effect-target="movement" data-magic-target-row="movement" hidden><span>Bewegung</span><select data-magic-target-select="movement">{% for value,label in magic_editor_movement_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>

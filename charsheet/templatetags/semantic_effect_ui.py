@@ -34,7 +34,22 @@ def semantic_wound_positions():
 def semantic_trait_targets():
     from charsheet.models import Trait
 
-    return Trait.objects.order_by("name").values_list("slug", "name")
+    return [
+        (trait.slug, (
+            f"{trait.name} ({trait.get_allowed_gender_display()})"
+            if trait.allowed_gender else trait.name
+        ))
+        for trait in Trait.objects.only(
+            "slug", "name", "allowed_gender",
+        ).order_by("name")
+    ]
+
+
+@register.simple_tag
+def semantic_trait_genders():
+    from charsheet.models import Character
+
+    return Character.Gender.choices
 
 
 @register.simple_tag
