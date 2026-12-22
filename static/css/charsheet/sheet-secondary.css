@@ -699,6 +699,7 @@
   cursor: help;
 }
 
+body.charsheet-page .attribute_table .mod-badge.has_conditional_modifiers,
 .core_value.has_conditional_modifiers,
 .bel_dot.has_conditional_modifiers,
 .pill.has_conditional_modifiers {

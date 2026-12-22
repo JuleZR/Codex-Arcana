@@ -53,7 +53,10 @@
             </div>
           </td>
           <td class="value tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.calculation_tooltip }}" data-attribute-value data-attribute-flavor role="button" tabindex="0" aria-label="{{ row.label }}: Beschreibung anzeigen" aria-haspopup="dialog" aria-live="polite">{{ row.value }}</td>
-          <td class="mod"><span class="mod-badge">{{ row.modifier }}</span></td>
+          <td class="mod">
+            <span class="mod-badge{% if row.bonus_tooltip %} tooltip_target has_conditional_modifiers{% endif %}"
+                  {% if row.bonus_tooltip %}data-tooltip-side="right" data-tooltip="{{ row.bonus_tooltip }}" tabindex="0"{% endif %}>{{ row.modifier }}</span>
+          </td>
         </tr>
       {% endfor %}
     </tbody>

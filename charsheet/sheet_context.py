@@ -3395,7 +3395,7 @@ def _build_core_stat_tooltip(
     lines = [
         "| Grundlage | Wert |",
         "| --- | ---: |",
-    ]
+    ] if rows else []
     for row in rows:
         if row.get("tone") != "total" and _is_zeroish_tooltip_value(row.get("value")):
             continue
@@ -3411,7 +3411,8 @@ def _build_core_stat_tooltip(
             f"| {_escape_tooltip_table_cell(label)} | {_escape_tooltip_table_cell(f'`{value}`')} |"
         )
     if conditional_modifiers:
-        lines.append("")
+        if lines:
+            lines.append("")
         lines.append("| Mod. | Bedingung |")
         lines.append("| ---: | --- |")
         for entry in conditional_modifiers:
@@ -4888,7 +4889,7 @@ def _conditional_modifier_lines(
     modifier_engine = engine.modifier_engine
     totals: OrderedDict[str, dict[str, object]] = OrderedDict()
     for modifier in modifier_engine.collect_active_modifiers():
-        if str(modifier.target_domain or "") != target_domain:
+        if modifier.target_domain != target_domain:
             continue
         if not modifier_engine._modifier_matches_target_key(
             modifier,
@@ -9541,6 +9542,11 @@ def _build_learning_rows(
     }
 
 
+def _attribute_bonus_tooltip(engine, short_name: str) -> str:
+    conditions = _conditional_modifier_lines(engine, "attribute", short_name)
+    return _build_core_stat_tooltip([], conditional_modifiers=conditions)
+
+
 def _build_attribute_calculation_tooltip(
     engine, short_name: str, value: int,
 ) -> str:
@@ -9577,6 +9583,7 @@ def build_temporary_attribute_context(
             "label": label,
             "value": attributes.get(short_name, 0),
             "modifier": attr_mods[short_name],
+            "bonus_tooltip": _attribute_bonus_tooltip(engine, short_name),
             "runtime_adjustment": int(engine.runtime_attribute_adjustments.get(short_name, 0)),
             "calculation_tooltip": _build_attribute_calculation_tooltip(
                 engine, short_name, attributes.get(short_name, 0),
@@ -10501,6 +10508,7 @@ def build_character_sheet_context(
             "label": label,
             "value": attributes.get(short_name, 0),
             "modifier": attr_mods[short_name],
+            "bonus_tooltip": _attribute_bonus_tooltip(engine, short_name),
             "runtime_adjustment": int(engine.runtime_attribute_adjustments.get(short_name, 0)),
             "calculation_tooltip": _build_attribute_calculation_tooltip(
                 engine, short_name, attributes.get(short_name, 0),
