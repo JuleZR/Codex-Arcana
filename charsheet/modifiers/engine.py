@@ -23,6 +23,7 @@ from charsheet.constants import (
     ARTIFACT_RANK,
     MELEE_MANEUVERS,
     PROFICIENCY_GROUP_FOREIGN_LANGUAGES,
+    RELOAD_TIME,
     RUNE_CRAFTER_LEVEL,
     SOURCE_ITEM_RUNE,
     WOUND_STAGE,
@@ -30,6 +31,7 @@ from charsheet.constants import (
     WOUND_STAGE_TARGET_PREFIX,
     WEAPON_DAMAGE,
     WEAPON_MANEUVER_DAMAGE,
+    WEAPON_RELOAD_TIME,
 )
 from charsheet.modifiers.migration import ModifierResolutionMode, NumericResolutionComparison
 from charsheet.modifiers.registry import build_trait_semantic_modifiers
@@ -411,6 +413,7 @@ class ModifierEngine:
                             "rune_slug": rune.slug,
                             "rune_name": rune.name,
                             "item_rune_id": item_rune.id,
+                            "character_item_id": item_rune.item_id,
                             "crafter_level": item_rune.crafter_level,
                         },
                     )
@@ -1936,6 +1939,11 @@ class ModifierEngine:
                     return modifier.target_key == type_key
         if modifier.target_key == target_key:
             return True
+        if (
+            target_domain == TargetDomain.COMBAT and target_key == RELOAD_TIME
+            and modifier.target_key == WEAPON_RELOAD_TIME
+        ):
+            return True
         if self._modifier_matches_weapon_maneuver_damage_alias(
             modifier,
             target_domain=target_domain,
@@ -2003,6 +2011,19 @@ class ModifierEngine:
     ) -> bool:
         """Keep concrete item combat effects out of global combat totals."""
         source_type = str(modifier.source_type or "")
+        if target_domain == TargetDomain.COMBAT:
+            if modifier.target_key == RELOAD_TIME:
+                return True
+            if modifier.target_key == WEAPON_RELOAD_TIME:
+                source = (
+                    modifier.source_id if source_type == "characteritem"
+                    else modifier.metadata.get("character_item_id")
+                )
+                expected = self._coerce_source_id(source)
+                actual = (context or {}).get("character_item_id")
+                return expected is not None and (
+                    self._coerce_source_id(actual) == expected
+                )
         if target_domain == TargetDomain.WEAPON_RANGE and source_type == "item":
             return True
         if (

@@ -50,6 +50,7 @@ from charsheet.constants import (
     TWO_HANDED,
     VAMPIRE_STATE_UI_LABELS,
     VAMPIRE_ANCHOR_TRAIT_SLUG,
+    RELOAD_TIME_CHOICES,
     WEAPON_DAMAGE,
     WEAPON_DAMAGE_DICE,
     WEAPON_MANEUVER_ATTRIBUTE_CHOICES,
@@ -1927,6 +1928,9 @@ def _serialize_item_semantic_effect_payload(
         elif target_key == WEAPON_DAMAGE:
             payload["target_kind"] = "weapon_damage"
             payload["target_display"] = "Schaden"
+        elif target_key in dict(RELOAD_TIME_CHOICES):
+            payload["target_kind"] = target_key
+            payload["target_display"] = dict(RELOAD_TIME_CHOICES)[target_key]
         elif target_key == WEAPON_DAMAGE_DICE:
             payload["target_kind"] = "weapon_damage_dice"
             payload["target_display"] = "Würfelanzahl"
@@ -4108,7 +4112,12 @@ def _build_item_tooltip_rows(
             if strength is not None and base_range_label and base_range_label != range_label:
                 range_label = f"{range_label} [[SUB:{base_range_label}]]"
             rows.append(("Reichweite", range_label))
-        reload_time = item_engine.get_weapon_reload_time()
+        reload_time = item_engine.get_weapon_reload_time(
+            modifier_engine=(
+                character_engine.modifier_engine if character_engine else None
+            ),
+            context=range_context,
+        )
         if reload_time is not None:
             rows.append(("Nachladez.", reload_time))
         shot_count = item_engine.get_weapon_shot_count()
@@ -10345,6 +10354,7 @@ def build_shop_panel_context(character):
             ("combat", "Kampf / Waffe"),
             ("wound_stage", "Wundstufe einfügen"),
             ("wound_penalty_mod", "Wundabzüge"),
+            *RELOAD_TIME_CHOICES,
             (ARTIFACT_RANK, "Artefaktrang"),
             ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
             ("movement", "Bewegung"),
@@ -10366,6 +10376,7 @@ def build_shop_panel_context(character):
             ("combat", "Kampf / Waffe"),
             ("wound_stage", "Wundstufe einfügen"),
             ("wound_penalty_mod", "Wundabzüge"),
+            *RELOAD_TIME_CHOICES,
             (ARTIFACT_RANK, "Artefaktrang"),
             ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
             ("movement", "Bewegung"),

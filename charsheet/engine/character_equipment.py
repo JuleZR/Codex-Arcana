@@ -984,7 +984,10 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
                         ),
                         "min_attribute_label": min_attribute_label,
                         "min_attribute_compact": "Ge" in min_attribute_label,
-                        "reload_time": item_engine.get_weapon_reload_time(),
+                        "reload_time": item_engine.get_weapon_reload_time(
+                            modifier_engine=engine.modifier_engine,
+                            context=weapon_context,
+                        ),
                         "range_label": item_engine.get_weapon_range_label(
                             strength=strength,
                             modifier_engine=engine.modifier_engine,

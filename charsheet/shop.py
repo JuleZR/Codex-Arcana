@@ -25,6 +25,7 @@ from charsheet.constants import (
     RULE_FLAG_CHOICES,
     TWO_HANDED,
     VERSATILE,
+    RELOAD_TIME_CHOICES,
     WEAPON_DAMAGE,
     WEAPON_DAMAGE_DICE,
     WEAPON_MANEUVER_ATTRIBUTE_CHOICES,
@@ -463,7 +464,9 @@ def _build_magic_modifier_payload(target_kind: str, raw_value, row_data) -> dict
         payload["target_slug"] = f"{WOUND_STAGE_TARGET_PREFIX}{position}"
         payload["target_wound_stage_position"] = position
         payload["value"] = int(count)
-    elif target_kind in {ARTIFACT_RANK, ADDITIONAL_ARCANE_POWER}:
+    elif target_kind in {
+        ARTIFACT_RANK, ADDITIONAL_ARCANE_POWER, *dict(RELOAD_TIME_CHOICES),
+    }:
         payload["target_slug"] = target_kind
     elif target_kind == TARGET_KIND_MOVEMENT:
         target_slug = str(row_data.get("target_movement") or "").strip()
@@ -920,6 +923,9 @@ def _magic_payload_to_semantic_effect_kwargs(payload: dict[str, object]) -> dict
     elif target_kind == "wound_stage":
         target_domain = TargetDomain.DERIVED_STAT
         operator = ModifierOperator.FLAT_ADD
+    elif target_kind in dict(RELOAD_TIME_CHOICES):
+        target_domain = TargetDomain.COMBAT
+        target_key = target_kind
     elif target_kind == TARGET_KIND_STAT:
         if target_slug == WOUND_STAGE:
             raise ValidationError({

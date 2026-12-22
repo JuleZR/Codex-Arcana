@@ -21,7 +21,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from charsheet.constants import (
     ATTRIBUTE_CODE_CHOICES, RULE_FLAG_CHOICES, SKILL_COMBAT, STAT_SLUG_CHOICES,
-    WEAPON_MANEUVER_DAMAGE, WEAPON_MASTERY_BONUS,
+    RELOAD_TIME_CHOICES, WEAPON_MANEUVER_DAMAGE, WEAPON_MASTERY_BONUS,
     WEAPON_MASTERY_EFFECT_DESCRIPTION,
 )
 from charsheet.item_workshop import build_item_effect_previews
@@ -460,6 +460,7 @@ def _effect_context(payloads):
             ("combat", "Kampf / Waffe"),
             ("wound_stage", "Wundstufe einfügen"),
             ("wound_penalty_mod", "Wundabzüge"),
+            *RELOAD_TIME_CHOICES,
             ("artefact_rank", "Artefaktrang"),
             ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
             ("skill", "Einzelne Fertigkeit"),

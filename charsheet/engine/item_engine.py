@@ -18,6 +18,7 @@ from charsheet.constants import (
     GK_TINY,
     GK_VERYFINE,
     ONE_HANDED,
+    RELOAD_TIME,
     TWO_HANDED,
     VERSATILE,
     WEAPON_MANEUVER_ATTRIBUTE_BOTH,
@@ -563,15 +564,17 @@ class ItemEngine:
             for range_key, value in zip(WEAPON_RANGE_KEYS, values)
         )
 
-    def get_weapon_reload_time(self) -> int | None:
-        """Return the weapon reload time if configured."""
-        ranged_stats = self._get_ranged_weapon_stats()
-        if ranged_stats is not None:
-            return ranged_stats.reload_time
-        stats = self._get_weapon_stats()
-        if not stats:
-            return None
-        return stats.reload_time
+    def get_weapon_reload_time(
+        self, *, modifier_engine=None, context=None,
+    ) -> int | None:
+        """Apply general and weapon-specific effects to configured times."""
+        stats = self._get_ranged_weapon_stats() or self._get_weapon_stats()
+        base = stats.reload_time if stats else None
+        if base is None or modifier_engine is None:
+            return base
+        return max(0, modifier_engine.resolve_numeric_total(
+            "combat", RELOAD_TIME, context=context, base_value=base,
+        ))
 
     def get_weapon_shot_count(self) -> int | None:
         """Return the weapon shot count if configured."""

@@ -51,6 +51,7 @@ from .constants import (
     VAMPIRE_POWER_BLOOD_SACRAMENT,
     VAMPIRE_POWER_ATTRIBUTE_BOOST,
     VERSATILE,
+    RELOAD_TIME_CHOICES,
     WEAPON_DAMAGE,
     WEAPON_DAMAGE_DICE,
     WEAPON_MANEUVER_DAMAGE,
@@ -2732,6 +2733,7 @@ class ItemSemanticEffectAdminForm(
         ("rule_flag", "Regelflag"),
     )
     COMBAT_TARGET_CHOICES = (
+        *RELOAD_TIME_CHOICES,
         (MELEE_MANEUVERS, "Manöver mit dieser Waffe"),
         (WEAPON_DAMAGE, "Waffenschaden"),
         (WEAPON_MANEUVER_DAMAGE, "Manöver und Schaden"),
@@ -4015,6 +4017,7 @@ class RuleSemanticEffectAdminForm(
         (ALCHEMICAL_BREW_LEARNING_SLOT, "Alchemistische Gebraeue"),
     )
     COMBAT_TARGET_CHOICES = (
+        RELOAD_TIME_CHOICES[0],
         (MELEE_MANEUVERS, "Manoever mit dieser Waffe"),
         (WEAPON_DAMAGE, "Waffenschaden"),
         (WEAPON_MANEUVER_DAMAGE, "Manoever und Schaden"),
@@ -4785,6 +4788,11 @@ class SchoolSemanticEffectInlineForm(RuleSemanticEffectAdminForm):
 
 
 class RuneSemanticEffectInlineForm(RuleSemanticEffectAdminForm):
+    COMBAT_TARGET_CHOICES = (
+        *RuleSemanticEffectAdminForm.COMBAT_TARGET_CHOICES,
+        RELOAD_TIME_CHOICES[1],
+    )
+
     class Meta:
         model = RuneSemanticEffect
         fields = "__all__"

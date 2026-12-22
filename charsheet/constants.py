@@ -42,6 +42,12 @@ DEFENSE_RS = "rs"
 ARMOR_ENCUMBRANCE = "armor_encumbrance"
 SHIELD_ENCUMBRANCE = "shield_encumbrance"
 MELEE_MANEUVERS = "melee_maneuvers"
+RELOAD_TIME = "reload_time"
+WEAPON_RELOAD_TIME = "weapon_reload_time"
+RELOAD_TIME_CHOICES = (
+    (RELOAD_TIME, "Nachladezeit (alle Waffen)"),
+    (WEAPON_RELOAD_TIME, "Nachladezeit (nur diese Waffe)"),
+)
 WEAPON_DAMAGE = "weapon_damage"
 WEAPON_DAMAGE_DICE = "weapon_damage_dice"
 WEAPON_MANEUVER_DAMAGE = "weapon_maneuver_damage"
