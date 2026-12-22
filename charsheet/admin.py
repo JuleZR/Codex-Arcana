@@ -55,6 +55,7 @@ from .constants import (
     WEAPON_DAMAGE_DICE,
     WEAPON_MANEUVER_DAMAGE,
     WEAPON_MASTERY_BONUS,
+    WOUND_PENALTY_MOD,
     WOUND_STAGE,
     WOUND_STAGE_POSITION_CHOICES,
     WOUND_STAGE_POSITION_METADATA_KEY,
@@ -2717,6 +2718,7 @@ class ItemSemanticEffectAdminForm(
         ("derived_stat", "Abgeleiteter Wert"),
         ("trait", "Trait vergeben / erhöhen"),
         ("wound_stage", "Wundstufe einfügen"),
+        (WOUND_PENALTY_MOD, "Wundabzüge"),
         ("resource", "Ressource"),
         ("movement", "Bewegung"),
         ("creature_movement", "Kreaturenbewegung"),
@@ -2934,6 +2936,10 @@ class ItemSemanticEffectAdminForm(
         ):
             self.initial.setdefault("effect_area", "wound_stage")
             self.initial.setdefault("simple_target", f"wound_stage:{wound_stage_position}")
+        elif (
+            target_domain == "derived_stat" and target_key == WOUND_PENALTY_MOD
+        ):
+            self.initial.setdefault("effect_area", WOUND_PENALTY_MOD)
         elif target_domain == "metadata" and target_key == "rules_text":
             self.initial.setdefault("effect_area", "text")
             self.initial.setdefault("simple_operator", self.initial.get("operator") or getattr(self.instance, "operator", "override"))
@@ -3178,6 +3184,8 @@ class ItemSemanticEffectAdminForm(
         return cleaned_data
 
     def _simple_target(self, area, simple_target) -> tuple[str, str]:
+        if area == WOUND_PENALTY_MOD:
+            return "derived_stat", WOUND_PENALTY_MOD
         if area == "bonus_spell":
             return "spell_grant", "bonus"
         if area == "spell_focus":
@@ -3984,6 +3992,7 @@ class RuleSemanticEffectAdminForm(
         ("derived_stat", "Abgeleiteter Wert"),
         ("trait", "Trait vergeben / erhöhen"),
         ("wound_stage", "Wundstufe einfügen"),
+        (WOUND_PENALTY_MOD, "Wundabzüge"),
         ("resource", "Ressource"),
         ("economy", "Geld"),
         ("combat", "Kampf / Waffe"),
@@ -4293,7 +4302,9 @@ class RuleSemanticEffectAdminForm(
             "include_unlearned_schools"
         ):
             area = "school_level_grant"
-        if positional_wound_stage:
+        if target_domain == "derived_stat" and target_key == WOUND_PENALTY_MOD:
+            self.initial.setdefault("effect_area", WOUND_PENALTY_MOD)
+        elif positional_wound_stage:
             self.initial.setdefault("effect_area", "wound_stage")
             self.initial.setdefault("simple_target", f"wound_stage:{wound_stage_position}")
         elif bool(
@@ -4450,7 +4461,7 @@ class RuleSemanticEffectAdminForm(
         elif "target_schools" in self.fields:
             cleaned_data["target_schools"] = School.objects.none()
             cleaned_data["target_aspects"] = Aspect.objects.none()
-        if area == "bonus_spell":
+        if area in {"bonus_spell", WOUND_PENALTY_MOD}:
             for name in ("target_choice_definition",
                          "target_race_choice_definition"):
                 if name in self.fields:
@@ -4670,6 +4681,8 @@ class RuleSemanticEffectAdminForm(
         return cleaned_data
 
     def _simple_target(self, area, simple_target) -> tuple[str, str]:
+        if area == WOUND_PENALTY_MOD:
+            return "derived_stat", WOUND_PENALTY_MOD
         if area == "bonus_spell":
             return "spell_grant", "bonus"
         if area == "spell_focus":

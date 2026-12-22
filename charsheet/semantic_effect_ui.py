@@ -12,6 +12,7 @@ from charsheet.constants import (
     WEAPON_DAMAGE_DICE,
     WEAPON_MANEUVER_DAMAGE,
     WEAPON_MASTERY_BONUS,
+    WOUND_PENALTY_MOD,
     WOUND_STAGE,
     WOUND_STAGE_POSITION_CHOICES,
     WOUND_STAGE_POSITION_METADATA_KEY,
@@ -23,7 +24,7 @@ SEMANTIC_EFFECT_AREA_GROUPS = (
     ("Text / Anzeige", ("text", "counter")),
     ("Eigenschaften & Zustände", (
         "attribute", "derived_stat", "attribute_cap", "defense",
-        "wound_stage", "resource", "trait",
+        "wound_stage", WOUND_PENALTY_MOD, "resource", "trait",
     )),
     ("Geld", ("economy",)),
     ("Fertigkeiten", (
@@ -123,7 +124,8 @@ def semantic_stat_choices(choices=STAT_SLUG_CHOICES, *, combat=False):
     """Keep generic wound stages out of every new target selection."""
     return [
         (key, label) for key, label in choices
-        if key != WOUND_STAGE and is_combat_stat(key) == combat
+        if key not in {WOUND_STAGE, WOUND_PENALTY_MOD}
+        and is_combat_stat(key) == combat
     ]
 
 

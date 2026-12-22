@@ -1326,6 +1326,7 @@ def game_master_screen(request, group_id: int):
                 ("stat", "Abgeleiteter Wert"),
                 ("combat", "Kampf / Waffe"),
                 ("wound_stage", "Wundstufe einfügen"),
+                ("wound_penalty_mod", "Wundabzüge"),
                 ("artefact_rank", "Artefaktrang"),
                 ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
                 ("skill", "Einzelne Fertigkeit"),

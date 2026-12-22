@@ -32,6 +32,7 @@ from charsheet.constants import (
     WEAPON_MANEUVER_DAMAGE,
     WEAPON_MASTERY_BONUS,
     WEAPON_MASTERY_EFFECT_DESCRIPTION,
+    WOUND_PENALTY_MOD,
     WOUND_STAGE,
     WOUND_STAGE_POSITION_CHOICES,
     WOUND_STAGE_POSITION_METADATA_KEY,
@@ -434,6 +435,9 @@ def _build_magic_modifier_payload(target_kind: str, raw_value, row_data) -> dict
             return None
         payload["target_kind"] = TARGET_KIND_STAT
         payload["target_slug"] = target_slug
+    elif target_kind == WOUND_PENALTY_MOD:
+        payload["target_kind"] = TARGET_KIND_STAT
+        payload["target_slug"] = WOUND_PENALTY_MOD
     elif target_kind == "wound_stage":
         position = str(row_data.get("target_wound_stage_position") or "")
         if position not in dict(WOUND_STAGE_POSITION_CHOICES):

@@ -1897,6 +1897,9 @@ def _serialize_item_semantic_effect_payload(
             "Artefaktrang" if target_key == ARTIFACT_RANK
             else "Zusätzlicher KP-Vorrat"
         )
+    elif target_domain == "derived_stat" and target_key == "wound_penalty_mod":
+        payload["target_kind"] = target_key
+        payload["target_display"] = "Wundabzüge"
     elif target_domain == "derived_stat":
         position = wound_stage_position(target_key, metadata)
         if position:
@@ -10338,6 +10341,7 @@ def build_shop_panel_context(character):
             ("stat", "Abgeleiteter Wert"),
             ("combat", "Kampf / Waffe"),
             ("wound_stage", "Wundstufe einfügen"),
+            ("wound_penalty_mod", "Wundabzüge"),
             (ARTIFACT_RANK, "Artefaktrang"),
             ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
             ("movement", "Bewegung"),
@@ -10358,6 +10362,7 @@ def build_shop_panel_context(character):
             ("stat", "Abgeleiteter Wert"),
             ("combat", "Kampf / Waffe"),
             ("wound_stage", "Wundstufe einfügen"),
+            ("wound_penalty_mod", "Wundabzüge"),
             (ARTIFACT_RANK, "Artefaktrang"),
             ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
             ("movement", "Bewegung"),

@@ -459,6 +459,7 @@ def _effect_context(payloads):
             ("attribute", "Attribut"), ("stat", "Abgeleiteter Wert"),
             ("combat", "Kampf / Waffe"),
             ("wound_stage", "Wundstufe einfügen"),
+            ("wound_penalty_mod", "Wundabzüge"),
             ("artefact_rank", "Artefaktrang"),
             ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
             ("skill", "Einzelne Fertigkeit"),

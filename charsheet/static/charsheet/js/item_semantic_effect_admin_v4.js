@@ -113,7 +113,7 @@
     setRowVisible(root, "simple_target_skills", isMultiSkill);
     setRowVisible(root, "target_schools", area.value === "spell_focus");
     setRowVisible(root, "target_aspects", area.value === "spell_focus");
-    if (["spell_focus", "bonus_spell"].includes(area.value)) setRowVisible(root, "simple_target", false);
+    if (["spell_focus", "bonus_spell", "wound_penalty_mod"].includes(area.value)) setRowVisible(root, "simple_target", false);
     setRowVisible(root, "simple_operator", !isTextOnly);
     setRowVisible(root, "simple_weapon_category_filter", isWeaponRange);
     setRowVisible(root, "simple_weapon_type_filter", isWeaponRange);
