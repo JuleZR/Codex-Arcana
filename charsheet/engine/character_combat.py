@@ -26,10 +26,16 @@ from charsheet.constants import (
 def fame_total(engine) -> int:
     """Return the combined fame-related score used by scaling rules."""
     personal_score = (
-        max(0, int(engine.character.personal_fame_point) + int(engine.resolve_resource("personal_fame_point")))
+        max(
+            0, int(engine.character.personal_fame_point)
+            + int(engine.resolve_resource("personal_fame_point")),
+        )
         + engine.auto_school_fame_points()
         + engine.auto_lesson_fame_points()
-        + max(0, int(engine.character.personal_fame_rank) + int(engine.resolve_resource("personal_fame_rank")))
+        + max(
+            0, int(engine.character.personal_fame_rank)
+            + int(engine.resolve_resource("personal_fame_rank")),
+        )
     )
     return (
         max(
@@ -45,7 +51,9 @@ def fame_total(engine) -> int:
 
 def auto_school_fame_points(engine) -> int:
     """Return the automatic fame points granted by learned school levels."""
-    return sum(max(0, int(entry.level)) for entry in engine._school_entries.values())
+    return sum(
+        max(0, int(entry.level)) for entry in engine._school_entries.values()
+    )
 
 
 def auto_lesson_fame_points(engine) -> int:
@@ -70,10 +78,14 @@ def calculate_initiative(engine, context=None) -> int:
 def calculate_arcane_power(engine, context=None) -> int:
     """Calculate the character's arcane power value."""
     from charsheet.advanced_specializations import arcane_power_bonus
-    from charsheet.career_paths import arcane_power_bonus as career_arcane_power_bonus
+    from charsheet.career_paths import (
+        arcane_power_bonus as career_arcane_power_bonus,
+    )
 
     willpower = engine.attributes().get(ATTR_WILL, 0)
-    school_levels = sum(entry.level for entry in engine._school_entries.values())
+    school_levels = sum(
+        entry.level for entry in engine._school_entries.values()
+    )
     lesson_levels = engine.character.learned_lessons.count()
     advanced_runes = (
         sum(
@@ -108,7 +120,7 @@ def calculate_potential(engine, context=None) -> int:
 
 
 def wound_thresholds(engine) -> dict[int, tuple[str, int]]:
-    """Build the ordered wound-stage threshold table for the current character."""
+    """Build the character's ordered wound-stage thresholds."""
     constitution = engine.attributes().get(ATTR_KON, 0)
     wound_effects = engine.modifier_engine.resolve_wound_stage_effects()
     legacy_stages = int(wound_effects["legacy"])
@@ -119,8 +131,8 @@ def wound_thresholds(engine) -> dict[int, tuple[str, int]]:
         for key, label, penalty in WOUND_STAGE_DEFINITIONS
     ]
 
-    # Legacy +Wundstufe always meant an extra neutral stage before Angeschlagen.
-    # Keep negative legacy values compatible by shortening the base track from the end.
+    # Legacy +Wundstufe adds a neutral stage before Angeschlagen.
+    # Negative legacy values shorten the base track from the end.
     if legacy_stages < 0:
         base_stages = base_stages[: max(0, len(base_stages) + legacy_stages)]
 
@@ -144,7 +156,9 @@ def wound_thresholds(engine) -> dict[int, tuple[str, int]]:
 
     return {
         index * constitution: (stage_name, penalty)
-        for index, (stage_name, penalty) in enumerate(expanded_sequence, start=1)
+        for index, (stage_name, penalty) in enumerate(
+            expanded_sequence, start=1,
+        )
     }
 
 
@@ -214,10 +228,10 @@ def current_wound_stage(engine) -> tuple[str, int | None]:
 
 
 def modified_wound_penalty(stage, penalty, modifier):
-    """Incapacitation and coma have no numeric wound adjustment."""
+    """Wound relief can cancel a penalty but cannot grant a bonus."""
     if stage in {"Ausser Gefecht", "Außer Gefecht", "Koma", "Tod"}:
         return penalty
-    return penalty + modifier
+    return min(0, penalty + modifier)
 
 
 def current_wound_penalty(engine) -> int:
@@ -249,7 +263,10 @@ def can_act_while_out_of_action(engine) -> bool:
 
 def is_wound_incapacitated(engine, wound_stage: str | None = None) -> bool:
     """Resolve wound incapacitation while keeping coma unconditional."""
-    stage = wound_stage if wound_stage is not None else engine.current_wound_stage()[0]
+    stage = (
+        wound_stage if wound_stage is not None
+        else engine.current_wound_stage()[0]
+    )
     if stage == "Koma":
         return not bool(engine.resolve_flags().get(COMA_IGNORE, False))
     if stage in {"Ausser Gefecht", "Außer Gefecht"}:
