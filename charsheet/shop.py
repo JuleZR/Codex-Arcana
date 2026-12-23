@@ -59,6 +59,7 @@ from charsheet.models import (
     ItemSemanticEffect,
     MagicItemStats,
     Quality,
+    RangedWeaponStats,
     Rune,
     School,
     SchoolType,
@@ -1325,7 +1326,10 @@ def _save_magic_modifiers(*, source_model, source_id: int, magic_modifier_payloa
         effect_model.objects.filter(**effect_filter, pk__in=stale_ids).delete()
 
 
-def _normalize_redundant_character_item_overrides(character_item: CharacterItem) -> None:
+def _normalize_redundant_character_item_overrides(
+    character_item: CharacterItem,
+    weapon: WeaponStats | RangedWeaponStats | None,
+) -> None:
     """Keep concrete overrides sparse by clearing values equal to base data."""
     item = character_item.item
     comparisons = {
@@ -1336,19 +1340,27 @@ def _normalize_redundant_character_item_overrides(character_item: CharacterItem)
         "description": item.description or "",
         "invested_cp": item.invested_cp,
     }
-    weapon = getattr(item, "weaponstats", None)
     if weapon is not None:
         comparisons.update(
             {
                 "weapon_type_override": weapon.weapon_type,
-                "weapon_min_st_override": weapon.min_st,
-                "weapon_maneuver_attribute_override": weapon.maneuver_attribute_mode,
-                "weapon_damage_source_override": weapon.damage_source,
+                "weapon_maneuver_attribute_override": (
+                    weapon.maneuver_attribute_mode
+                ),
                 "weapon_damage_dice_amount_override": weapon.damage_dice_amount,
                 "weapon_damage_dice_faces_override": weapon.damage_dice_faces,
                 "weapon_damage_flat_bonus_override": weapon.damage_flat_bonus,
                 "weapon_damage_flat_operator_override": weapon.damage_flat_operator,
                 "weapon_damage_type_override": weapon.damage_type,
+            }
+        )
+    if isinstance(weapon, RangedWeaponStats):
+        comparisons["weapon_min_st_override"] = weapon.minimum_strength
+    elif isinstance(weapon, WeaponStats):
+        comparisons.update(
+            {
+                "weapon_min_st_override": weapon.min_st,
+                "weapon_damage_source_override": weapon.damage_source,
                 "weapon_wield_mode_override": weapon.wield_mode,
                 "weapon_h2_dice_amount_override": weapon.h2_dice_amount,
                 "weapon_h2_dice_faces_override": weapon.h2_dice_faces,
@@ -1425,13 +1437,20 @@ def apply_character_item_modifications(
     is_magic = bool(magic_modifier_payloads) or bool(visible_magic_effect_summary)
     if not _cp_matches_steps(invested_cp, invested_cp_steps):
         return False
-    weapon_stats = getattr(item, "weaponstats", None)
+    weapon_stats = None
+    if category.supports_weapon_stats and any(
+        key.startswith("weapon_") for key in post_data
+    ):
+        engine = ItemEngine(character_item)
+        weapon_stats = (
+            engine._get_ranged_weapon_stats() or engine._get_weapon_stats()
+        )
     armor_stats = getattr(item, "armorstats", None)
     if armor_stats is None and category.supports_armor_stats:
         armor_stats = ArmorStats()
     shield_stats = getattr(item, "shieldstats", None)
     weapon_damage_source = None
-    if weapon_stats is not None:
+    if isinstance(weapon_stats, WeaponStats):
         damage_source_id = _read_int(post_data, "weapon_damage_source", getattr(weapon_stats.damage_source, "id", 0), minimum=0)
         if damage_source_id > 0:
             weapon_damage_source = DamageSource.objects.get(pk=damage_source_id)
@@ -1538,13 +1557,15 @@ def apply_character_item_modifications(
                 character_item.weapon_type_override = (
                     _read_weapon_type(post_data.get("weapon_type")) or getattr(weapon_stats, "weapon_type", None)
                 )
-                character_item.weapon_min_st_override = _read_int(post_data, "weapon_min_st", weapon_stats.min_st, minimum=1)
+                if post_data.get("weapon_min_st"):
+                    character_item.weapon_min_st_override = _read_int(
+                        post_data, "weapon_min_st", minimum=1,
+                    )
                 character_item.weapon_maneuver_attribute_override = _read_weapon_maneuver_attribute(
                     post_data,
                     "weapon_maneuver_attribute",
                     getattr(weapon_stats, "maneuver_attribute_mode", WEAPON_MANEUVER_ATTRIBUTE_ST),
                 )
-                character_item.weapon_damage_source_override = weapon_damage_source
                 character_item.weapon_damage_dice_amount_override = _read_int(
                     post_data, "weapon_damage_dice_amount", weapon_stats.damage_dice_amount, minimum=1
                 )
@@ -1560,9 +1581,16 @@ def apply_character_item_modifications(
                 character_item.weapon_damage_type_override = str(
                     post_data.get("weapon_damage_type") or weapon_stats.damage_type
                 ).strip() or weapon_stats.damage_type
+            if isinstance(weapon_stats, WeaponStats):
+                character_item.weapon_damage_source_override = (
+                    weapon_damage_source
+                )
                 character_item.weapon_wield_mode_override = str(
                     post_data.get("weapon_wield_mode") or weapon_stats.wield_mode
                 ).strip() or weapon_stats.wield_mode
+            if isinstance(weapon_stats, WeaponStats) and (
+                "weapon_h2_dice_amount" in post_data
+            ):
                 character_item.weapon_h2_dice_amount_override = _read_int(
                     post_data, "weapon_h2_dice_amount", weapon_stats.h2_dice_amount or 1, minimum=1
                 )
@@ -1594,7 +1622,9 @@ def apply_character_item_modifications(
                     post_data, "shield_parade_bonus",
                     shield_stats.parade_bonus,
                 )
-            _normalize_redundant_character_item_overrides(character_item)
+            _normalize_redundant_character_item_overrides(
+                character_item, weapon_stats,
+            )
             character_item.full_clean()
             character_item.save()
 

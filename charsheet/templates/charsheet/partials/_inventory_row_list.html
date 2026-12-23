@@ -110,7 +110,12 @@
               data-item-name="{{ row.item_name|escape }}"
               data-extra-rune-ids="{% for rune_id in row.extra_rune_ids %}{% if not forloop.first %},{% endif %}{{ rune_id }}{% endfor %}"
               data-current-quality="{{ row.quality }}"
-              data-item-type="{{ row.item.item_type_id }}"
+              {% with type=row.character_item.effective_item_type %}
+                data-item-type="{{ type.pk }}"
+                data-supports-weapon="{{ type.supports_weapon_stats|yesno:'1,0' }}"
+                data-supports-armor="{{ type.supports_armor_stats|yesno:'1,0' }}"
+                data-supports-shield="{{ type.supports_shield_stats|yesno:'1,0' }}"
+              {% endwith %}
               {% if row.item_image_url %}data-item-image="{{ row.item_image_url }}"{% endif %}
               {% if row.character_item.image_override_url %}data-item-image-override="{{ row.character_item.image_override_url }}"{% endif %}
               data-description="{{ row.description|escape }}"

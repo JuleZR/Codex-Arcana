@@ -9,7 +9,7 @@ import { initSkillSpecModal } from "./skill_spec_modal.js";
 import { initTechniqueSpecModal } from "./technique_spec_modal.js?v=20261018-specification-title";
 import { initTraitSpecModal } from "./trait_spec_modal.js?v=20261030-lineage-title";
 import { initTooltips } from "./tooltip.js?v=20261216-windows";
-import { initInventoryMenu } from "./inventory_menu.js?v=20261221-spell-grants";
+import { initInventoryMenu } from "./inventory_menu.js?v=20261223-weapon-stats";
 import { initDamagePanel } from "./damage_panel.js?v=20261113-semantic-infinity";
 import { initSpellPanel } from "./spell_panel.js?v=20261113-semantic-infinity";
 import { initLessonPanel } from "./lesson_panel.js?v=20261113-semantic-infinity";

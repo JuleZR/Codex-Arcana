@@ -755,7 +755,7 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
       runeShieldFields.hidden = !(retrofitCapabilities.shield ?? (retrofitItemType === "shield"));
     }
     if (runeWeaponTwoHandFields instanceof HTMLElement && runeWeaponWieldMode instanceof HTMLSelectElement) {
-      runeWeaponTwoHandFields.hidden = runeWeaponWieldMode.value === "1h";
+      runeWeaponTwoHandFields.hidden = retrofitCapabilities.ranged || runeWeaponWieldMode.value === "1h";
     }
     [runeArmorFields, runeWeaponFields, runeShieldFields].forEach((section) => {
       section?.querySelectorAll("input, select").forEach((field) => {
@@ -1487,6 +1487,11 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
     });
     const magicModifierPayloads = parseJsonList(button.getAttribute("data-magic-modifier-payloads"));
     const modifyPayload = parseJsonObject(button.getAttribute("data-modify-payload"));
+    retrofitCapabilities.ranged = Boolean(modifyPayload.is_ranged_weapon);
+    ["weapon_wield_mode", "weapon_damage_source"].forEach((name) => {
+      const row = runeForm.elements.namedItem(name)?.closest(".shop_item_form_row");
+      if (row) row.hidden = retrofitCapabilities.ranged;
+    });
     loadOwnInventorySettings(runeForm, modifyPayload);
 
     // Build spec map: rune_id → [{specification, slot}]
@@ -1604,6 +1609,7 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
       "amount",
       "weapon_type",
       "weapon_min_st",
+      "weapon_maneuver_attribute",
       "weapon_damage_source",
       "weapon_damage_dice_amount",
       "weapon_damage_dice_faces",

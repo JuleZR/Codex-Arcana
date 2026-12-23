@@ -6699,7 +6699,8 @@ def _build_inventory_rows(
         is_race_item = item.id in race_item_ids
 
         item_engine = ItemEngine(character_item)
-        weapon_stats = item_engine._get_weapon_stats()
+        ranged_stats = item_engine._get_ranged_weapon_stats()
+        weapon_stats = ranged_stats or item_engine._get_weapon_stats()
         display = resolve_character_item_display(
             character_item,
             getattr(character, "owner", None),
@@ -7042,6 +7043,7 @@ def _build_inventory_rows(
                         "rune_effects_without_equipping": (
                             character_item.rune_effects_without_equipping
                         ),
+                        "is_ranged_weapon": ranged_stats is not None,
                         "weapon_type": item_engine.get_weapon_type(),
                         "weapon_min_st": item_engine.get_weapon_min_st(),
                         "weapon_maneuver_attribute": (

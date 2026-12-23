@@ -420,7 +420,9 @@ class ItemEngine:
 
         if ranged_stats is not None:
             return self._apply_material_ms_modifier(
-                ranged_stats.minimum_strength
+                self._get_override_value(
+                    "weapon_min_st_override", ranged_stats.minimum_strength
+                )
             )
 
         stats = self._get_weapon_stats()
