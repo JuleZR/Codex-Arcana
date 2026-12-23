@@ -7300,6 +7300,9 @@ def _build_weapon_rows(engine, *, sl_effect_group_id: int | None = None) -> list
             rendered_row_index = total_rendered_rows + option_index
             display_row = {
                 **row,
+                **row.get("damage_by_attribute", {}).get(
+                    maneuver_option["attribute_code"], {}
+                ),
                 "selected_maneuver_option": maneuver_option,
                 "maneuver_option_index": option_index,
                 "is_primary_profile": rendered_row_index == 0,

@@ -8,7 +8,6 @@ from charsheet.sheet_loading import sheet_input
 from charsheet.constants import (
     ARMOR_PENALTY_IGNORE,
     ARMOR_ENCUMBRANCE,
-    ATTR_GE,
     ATTR_ST,
     DEFENSE_RS,
     GK_CHOICES,
@@ -20,9 +19,6 @@ from charsheet.constants import (
     VERSATILE,
     WEAPON_DAMAGE,
     WEAPON_DAMAGE_DICE,
-    WEAPON_MANEUVER_ATTRIBUTE_GE,
-    WEAPON_MANEUVER_ATTRIBUTE_NONE,
-    WEAPON_MANEUVER_ATTRIBUTE_ST,
     WEAPON_MANEUVER_DAMAGE,
 )
 
@@ -858,33 +854,6 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
             damage_stat_slug = (
                 damage_source_slug or item_engine.get_weapon_damage_type()
             )
-            maneuver_attribute_mode = (
-                item_engine.get_weapon_maneuver_attribute_mode()
-            )
-
-            if maneuver_attribute_mode == WEAPON_MANEUVER_ATTRIBUTE_GE:
-                damage_attribute_code = ATTR_GE
-            elif maneuver_attribute_mode == WEAPON_MANEUVER_ATTRIBUTE_NONE:
-                damage_attribute_code = ""
-            else:
-                damage_attribute_code = ATTR_ST
-
-            if weapon_stats is not None:
-                maneuver_attribute_mode = str(
-                    weapon_stats.maneuver_attribute_mode
-                    or WEAPON_MANEUVER_ATTRIBUTE_ST
-                )
-
-                if maneuver_attribute_mode == WEAPON_MANEUVER_ATTRIBUTE_GE:
-                    damage_attribute_code = ATTR_GE
-                elif maneuver_attribute_mode == WEAPON_MANEUVER_ATTRIBUTE_NONE:
-                    damage_attribute_code = ""
-
-            damage_attribute_modifier = (
-                engine.attribute_modifier(damage_attribute_code)
-                if damage_attribute_code
-                else 0
-            )
             damage_stat_modifier = (
                 engine.modifier_engine.resolve_numeric_total(
                     TargetDomain.COMBAT,
@@ -902,13 +871,29 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
             weapon_damage_modifier = _global_weapon_context_combat_modifier(
                 engine, WEAPON_DAMAGE, weapon_context
             )
-            dmg_mod = damage_stat_modifier + damage_attribute_modifier
-            total_damage_modifier = (
-                dmg_mod
-                + mastery_damage_bonus
+            common_damage_bonus = (
+                mastery_damage_bonus
                 + weapon_damage_modifier
                 + item_specific_damage_modifier
             )
+            damage_by_attribute = {}
+            for option in maneuver_options:
+                code = option["attribute_code"]
+                modifier = option["attribute_modifier"]
+                base = damage_stat_modifier + modifier
+                total = base + common_damage_bonus
+                display = f"{total:+d}" if total else "0"
+                damage_by_attribute[code] = {
+                    "damage_attribute_code": "" if code == "-" else code,
+                    "damage_attribute_modifier": modifier,
+                    "base_dmg_mod": base,
+                    "base_dmg_mod_display": f"{base:+d}" if base else "0",
+                    "dmg_mod": total,
+                    "dmg_mod_display": display,
+                    "with_bel": total,
+                    "with_bel_display": display,
+                }
+            primary_code = primary_maneuver_option["attribute_code"]
             profiles = _weapon_profiles_for_character_size(
                 engine,
                 item_engine,
@@ -942,32 +927,16 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
                         ),
                         "quality": item_engine.get_effective_quality(),
                         "quality_color": item_engine.get_quality_color(),
-                        "dmg_mod": total_damage_modifier,
-                        "dmg_mod_display": (
-                            f"{total_damage_modifier:+d}"
-                            if total_damage_modifier
-                            else "0"
-                        ),
+                        **damage_by_attribute[primary_code],
+                        "damage_by_attribute": damage_by_attribute,
                         "maneuver_options": maneuver_options,
                         "maneuver_mod_display": " / ".join(
                             f"{option['attribute_code']} "
                             f"{option['total_modifier_display']}"
                             for option in maneuver_options
                         ),
-                        "base_dmg_mod": dmg_mod,
-                        "base_dmg_mod_display": (
-                            f"{dmg_mod:+d}" if dmg_mod else "0"
-                        ),
-                        "damage_attribute_modifier": damage_attribute_modifier,
                         "damage_stat_modifier": damage_stat_modifier,
                         "weapon_damage_modifier": weapon_damage_modifier,
-                        "damage_attribute_code": damage_attribute_code,
-                        "with_bel": total_damage_modifier,
-                        "with_bel_display": (
-                            f"{total_damage_modifier:+d}"
-                            if total_damage_modifier
-                            else "0"
-                        ),
                         "maneuver_with_bel_display": " / ".join(
                             f"{option['attribute_code']} "
                             f"{option['with_bel_display']}"
