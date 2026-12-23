@@ -472,10 +472,12 @@ export function initBattleCalculator() {
       flatSegment = flatBonus ? ` + ${flatBonus}` : "";
     }
 
-    const total = subtotal * multiplier;
+    const rawTotal = subtotal * multiplier;
+    const total = diceValues.length ? Math.max(1, rawTotal) : 0;
     const diceFormula = diceValues.length ? diceValues.join(" + ") : "0";
     const formulaTail = multiplier > 1 ? `) x ${multiplier}` : ")";
     damageFormula.textContent = `(${diceFormula} + ${manualSuccesses}${nat20Bonus ? " + 10" : ""}${manualBonus ? ` ${formatSigned(manualBonus)}` : ""}${flatSegment}${formulaTail}`;
+    if (total > rawTotal && diceValues.length) damageFormula.textContent += " (mindestens 1)";
     setAnimatedValue(damageTotal, total);
     resultPanel.classList.toggle("is-critical", nat20Bonus > 0 || multiplier > 1);
     damagePanel.classList.toggle("is-critical", nat20Bonus > 0 || multiplier > 1);

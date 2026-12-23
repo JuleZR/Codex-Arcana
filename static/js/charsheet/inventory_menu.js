@@ -1488,8 +1488,8 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
     const magicModifierPayloads = parseJsonList(button.getAttribute("data-magic-modifier-payloads"));
     const modifyPayload = parseJsonObject(button.getAttribute("data-modify-payload"));
     retrofitCapabilities.ranged = Boolean(modifyPayload.is_ranged_weapon);
-    ["weapon_wield_mode", "weapon_damage_source"].forEach((name) => {
-      const row = runeForm.elements.namedItem(name)?.closest(".shop_item_form_row");
+    ["weapon_wield_mode", "weapon_damage_source", "weapon_exclude_strength_modifier"].forEach((name) => {
+      const row = runeForm?.elements?.namedItem?.(name)?.closest(".shop_item_form_row");
       if (row) row.hidden = retrofitCapabilities.ranged;
     });
     loadOwnInventorySettings(runeForm, modifyPayload);
@@ -1610,6 +1610,7 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
       "weapon_type",
       "weapon_min_st",
       "weapon_maneuver_attribute",
+      "weapon_exclude_strength_modifier",
       "weapon_damage_source",
       "weapon_damage_dice_amount",
       "weapon_damage_dice_faces",

@@ -50,6 +50,7 @@ RELOAD_TIME_CHOICES = (
 )
 WEAPON_DAMAGE = "weapon_damage"
 WEAPON_DAMAGE_DICE = "weapon_damage_dice"
+WEAPON_APPLY_STRENGTH = "weapon_apply_strength"
 WEAPON_MANEUVER_DAMAGE = "weapon_maneuver_damage"
 WEAPON_MASTERY_BONUS = "weapon_mastery_bonus"
 WEAPON_MASTERY_EFFECT_DESCRIPTION = "Waffenmeister-Bonus +1/+1"
@@ -86,6 +87,7 @@ RULE_FLAG_CHOICES = [
     (ALCHEMIST_ALMANAC, "Alchemistenalmanach"),
     (ARMOR_PENALTY_IGNORE, "Belastung ignorieren"),
     (SHIELD_PENALTY_IGNORE, "Schildmalus ignorieren"),
+    (WEAPON_APPLY_STRENGTH, "Stärkemodifikator auf Waffenschaden anwenden"),
 ]
 
 VALID_STAT_SLUGS = {

@@ -31,6 +31,7 @@ from charsheet.constants import (
     WOUND_STAGE_TARGET_PREFIX,
     WEAPON_DAMAGE,
     WEAPON_MANEUVER_DAMAGE,
+    WEAPON_APPLY_STRENGTH,
     WEAPON_RELOAD_TIME,
 )
 from charsheet.modifiers.migration import ModifierResolutionMode, NumericResolutionComparison
@@ -1590,6 +1591,23 @@ class ModifierEngine:
         for modifier in self.collect_active_modifiers(context=context):
             if modifier.target_domain != TargetDomain.RULE_FLAG:
                 continue
+
+            if modifier.target_key == WEAPON_APPLY_STRENGTH:
+                item_id = (context or {}).get("character_item_id")
+                if not item_id or not self._modifier_matches_condition_text(
+                    modifier, context
+                ):
+                    continue
+                if modifier.source_type in {
+                    "item", "characteritem", SOURCE_ITEM_RUNE,
+                }:
+                    source = (
+                        modifier.source_id
+                        if modifier.source_type == "characteritem"
+                        else modifier.metadata.get("character_item_id")
+                    )
+                    if str(source) != str(item_id):
+                        continue
 
             if not self._item_modifier_source_is_equipped(modifier):
                 continue

@@ -378,7 +378,7 @@ def _stat_formsets(item, data=None, files=None):
                     for title, layout, names in (
                         ("Profil", "profile",
                          "profile_name weapon_type new_weapon_type wield_mode "
-                         "maneuver_attribute_mode"),
+                         "maneuver_attribute_mode exclude_strength_modifier"),
                         ("Voraussetzungen", "requirements",
                          "min_st min_st_1h min_st_2h min_ge_1h min_ge_2h"),
                         ("Schaden", "damage",

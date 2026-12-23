@@ -1851,6 +1851,9 @@ class WeaponStats(models.Model):
     damage_dice_faces = models.PositiveIntegerField(default=10)
     damage_flat_bonus = models.IntegerField(default=0)
     damage_flat_operator = models.CharField(max_length=1, choices=DamageOperator.choices, default=DamageOperator.NONE, blank=True)
+    exclude_strength_modifier = models.BooleanField(
+        "Keinen Stärkemodifikator auf Schaden anwenden", default=False,
+    )
     maneuver_attribute_mode = models.CharField(
         max_length=10,
         choices=WEAPON_MANEUVER_ATTRIBUTE_CHOICES,

@@ -33,6 +33,7 @@ from .constants import (
     ADDITIONAL_ARCANE_POWER,
     ALCHEMICAL_BREW_LEARNING_SLOT,
     ATTRIBUTE_CODE_CHOICES,
+    ATTR_SPEC,
     COMA_IGNORE,
     GK_CHOICES,
     MELEE_MANEUVERS,
@@ -2068,6 +2069,7 @@ class WeaponStatsInline(admin.StackedInline):
         ("min_ge_1h", "min_ge_2h"),
         "wield_mode",
         "weapon_type",
+        "exclude_strength_modifier",
         "maneuver_attribute_mode",
         "damage_source",
         "skills",
@@ -4003,6 +4005,7 @@ class RuleSemanticEffectAdminForm(
         ("damage_source", "Schadensart"),
         ("weapon_range", "Waffenreichweite"),
         ("weapon", "Konkrete Waffe"),
+        ("maneuver_attribute", "Waffenmanöver – zusätzliches Attribut"),
         ("skill", "Fertigkeit"),
         ("choice_binding", "Auswahlbindung"),
         ("multi_skill", "Mehrere Fertigkeiten"),
@@ -4200,6 +4203,10 @@ class RuleSemanticEffectAdminForm(
         choices.append(("economy:starting_funds", "Startgeld (KM)"))
         choices.extend((f"attribute:{value}", label) for value, label in ATTRIBUTE_CODE_CHOICES)
         choices.extend(
+            (f"maneuver_attribute:{code}", label)
+            for code, label in ATTRIBUTE_CODE_CHOICES if code != ATTR_SPEC
+        )
+        choices.extend(
             (f"derived_stat:{value}", label)
             for value, label in _semantic_derived_stat_choices()
         )
@@ -4307,6 +4314,10 @@ class RuleSemanticEffectAdminForm(
             area = "school_level_grant"
         if target_domain == "derived_stat" and target_key == WOUND_PENALTY_MOD:
             self.initial.setdefault("effect_area", WOUND_PENALTY_MOD)
+        elif (target_domain == "rule_flag"
+              and target_key.startswith("maneuver_attribute:")):
+            self.initial["effect_area"] = "maneuver_attribute"
+            self.initial["simple_target"] = target_key
         elif positional_wound_stage:
             self.initial.setdefault("effect_area", "wound_stage")
             self.initial.setdefault("simple_target", f"wound_stage:{wound_stage_position}")
@@ -4390,7 +4401,10 @@ class RuleSemanticEffectAdminForm(
         self.initial.setdefault("applies_in_combat", bool(condition_set.get("applies_in_combat")))
         self.initial.setdefault("applies_outside_combat", bool(condition_set.get("applies_outside_combat")))
         self.initial.setdefault("condition_text", " ".join(str(metadata.get("condition_text") or "").split()))
-        selected_weapon_skills = metadata.get("target_weapon_skill") or []
+        selected_weapon_skills = (
+            metadata.get("maneuver_skills")
+            or metadata.get("target_weapon_skill") or []
+        )
         if isinstance(selected_weapon_skills, str):
             selected_weapon_skills = [selected_weapon_skills]
         if selected_weapon_skills:
@@ -4516,7 +4530,14 @@ class RuleSemanticEffectAdminForm(
 
         operator = cleaned_data.get("simple_operator") or "flat_add"
         exclusion = ""
-        if area == "skill_exclusion":
+        if area == "maneuver_attribute":
+            operator = "set_flag"
+            if not cleaned_data.get("simple_weapon_skills"):
+                self.add_error(
+                    "simple_weapon_skills",
+                    "Bitte eine Waffen-Fertigkeit auswählen.",
+                )
+        elif area == "skill_exclusion":
             exclusion = operator.removeprefix("exclude_")
             if exclusion not in {"learning", "use", "both"}:
                 exclusion = "both"
@@ -4638,8 +4659,15 @@ class RuleSemanticEffectAdminForm(
             metadata["condition_text"] = condition_text
         else:
             metadata.pop("condition_text", None)
-        weapon_skill_slugs = list(cleaned_data.get("simple_weapon_skills").values_list("slug", flat=True))
-        if weapon_skill_slugs:
+        weapon_skill_slugs = [
+            skill.slug
+            for skill in cleaned_data.get("simple_weapon_skills") or ()
+        ]
+        metadata.pop("maneuver_skills", None)
+        if area == "maneuver_attribute":
+            metadata["maneuver_skills"] = weapon_skill_slugs
+            metadata.pop("target_weapon_skill", None)
+        elif weapon_skill_slugs:
             metadata["target_weapon_skill"] = weapon_skill_slugs
             metadata.pop("target_weapon_type", None)
             metadata.pop("target_weapon_type_contains", None)
@@ -4686,6 +4714,10 @@ class RuleSemanticEffectAdminForm(
     def _simple_target(self, area, simple_target) -> tuple[str, str]:
         if area == WOUND_PENALTY_MOD:
             return "derived_stat", WOUND_PENALTY_MOD
+        if area == "maneuver_attribute" and str(simple_target).startswith(
+            "maneuver_attribute:"
+        ):
+            return "rule_flag", simple_target
         if area == "bonus_spell":
             return "spell_grant", "bonus"
         if area == "spell_focus":
@@ -8787,6 +8819,7 @@ class WeaponStatsAdmin(admin.ModelAdmin):
         ("min_ge_1h", "min_ge_2h"),
         "wield_mode",
         "weapon_type",
+        "exclude_strength_modifier",
         "maneuver_attribute_mode",
         "damage_source",
         "skills",

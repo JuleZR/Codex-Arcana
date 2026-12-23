@@ -953,6 +953,7 @@ def game_master_screen(request, group_id: int):
         item = inventory_item.effective_item
         engine = ItemEngine(inventory_item)
         workshop_values = {
+            "is_ranged_weapon": engine._get_ranged_weapon_stats() is not None,
             "name": inventory_item.effective_name,
             "price": engine.get_base_price(),
             "weight": str(engine._get_override_value(
@@ -978,7 +979,7 @@ def game_master_screen(request, group_id: int):
             "amount": inventory_item.amount,
         }
         for prefix, stats in (
-            ("weapon", getattr(item, "weaponstats", None)),
+            ("weapon", engine._get_weapon_stats()),
             ("armor", getattr(item, "armorstats", None)),
             ("shield", getattr(item, "shieldstats", None)),
         ):

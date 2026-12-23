@@ -229,9 +229,7 @@ def build_quickslot_actions(character, engine):
                 "sides": row["damage_data"][1],
                 "flat_bonus": row["damage_data"][2],
                 "flat_operator": row["damage_data"][3] or "+",
-                "damage_modifier": (
-                    row["damage_by_attribute"][attribute]["dmg_mod"]
-                ),
+                "damage_modifier": row["dmg_mod"],
                 "available": True,
             })
     for item in items:

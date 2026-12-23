@@ -404,7 +404,7 @@ class BattleCalculatorEngine:
         entries: list[dict[str, str]] = []
         weapon_context = cls._character_item_weapon_target_context(row["character_item"])
         strength_mod = cls._safe_int(row.get("damage_attribute_modifier"), cls._safe_int(engine.attribute_modifier(ATTR_ST)))
-        if strength_mod and str(row.get("maneuver_attribute_mode") or "") != "none":
+        if strength_mod and row.get("damage_attribute_code", ATTR_ST):
             entries.append(cls._modifier_entry("Stärke", cls._format_modifier(strength_mod), source="ST"))
         damage_source_slug = ItemEngine(row["character_item"]).get_weapon_damage_source_slug()
         if damage_source_slug:
@@ -492,7 +492,7 @@ class BattleCalculatorEngine:
         else:
             subtotal += flat_bonus
 
-        total = subtotal * multiplier
+        total = max(1, subtotal * multiplier) if dice_values else 0
         return {
             "dice_total": dice_total,
             "subtotal": subtotal,
@@ -597,6 +597,8 @@ class BattleCalculatorEngine:
             if mode not in {ONE_HANDED, TWO_HANDED}:
                 mode = ONE_HANDED
             option_id = f"weapon-{character_item.pk}-{mode}"
+            if row.get("weapon_stats_id"):
+                option_id += f"-{row['weapon_stats_id']}"
             if option_id in seen_weapon_keys:
                 continue
             seen_weapon_keys.add(option_id)

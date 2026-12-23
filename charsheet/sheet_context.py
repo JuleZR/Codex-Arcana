@@ -67,6 +67,9 @@ from charsheet.semantic_effect_ui import (
 )
 from charsheet.engine import BattleCalculatorEngine, CharacterEngine, ItemEngine
 from charsheet.engine.character_carry import CARRY_ATTRIBUTES
+from charsheet.engine.character_equipment import (
+    race_item_ids as _race_item_ids,
+)
 from charsheet.engine.character_combat import modified_wound_penalty
 from charsheet.engine.creature_engine import CreatureEngine, sync_character_creatures
 from charsheet.engine.magic_engine import _spell_owner_accent
@@ -135,7 +138,6 @@ from charsheet.models import (
     CharacterItemSemanticEffect,
     DaemonicPower,
     DaemonicPowerTier,
-    RaceStartingItem,
     CharacterTechnique,
     CharacterTrait,
     CharacterVampirePower,
@@ -4303,7 +4305,7 @@ def _build_weapon_calculation_tooltip(
     )
     item_damage_rows = _build_character_item_stat_modifier_rows(engine, character_item, WEAPON_DAMAGE)
     rows = []
-    if str(row.get("maneuver_attribute_mode") or "") != "none":
+    if row.get("damage_attribute_code", ATTR_ST):
         rows.append(
             {
                 "label": f"{damage_attribute_code}-Bonus/Malus",
@@ -5618,8 +5620,12 @@ def _build_skill_rows(
     def _skill_size_modifier(skill: Skill) -> int:
         return int(engine._skill_size_modifier(skill))
 
-    def _build_row(skill: Skill, character_skill=None, *, specification_override: str | None = None) -> dict:
-        attribute = getattr(skill.attribute, "short_name", ATTR_SPEC)
+    def _build_row(
+        skill: Skill, character_skill=None, *,
+        specification_override: str | None = None, attribute=None,
+    ) -> dict:
+        if attribute is None:
+            attribute = getattr(skill.attribute, "short_name", ATTR_SPEC)
         attribute_modifier = int(engine.attribute_modifier(attribute))
         if specification_override is not None:
             specification = (specification_override or "").strip() or "*"
@@ -5776,12 +5782,13 @@ def _build_skill_rows(
             "is_auto_visible": False,
         }
 
-    def _append_skill_rows(skill: Skill, rows: list[dict]) -> None:
+    def _append_skill_rows(skill: Skill, rows: list) -> None:
         if not rows:
             return
         if skill.requires_specification:
             skill_rows.append(_build_specification_parent_row(skill))
-        for row in rows:
+        for character_skill in rows:
+            row = _build_row(skill, character_skill)
             character_skill_id = (
                 row.get("character_skill_id")
                 if row.get("is_specification_child") else None
@@ -5791,7 +5798,27 @@ def _build_skill_rows(
                 if character_skill_id else f"skill-{row['skill_id']}"
             )
             skill_rows.append(row)
-            context_rows = _build_display_context_rows(row, skill)
+            context_rows = []
+            equipment_rows = _build_display_context_rows(row, skill)
+            for attribute in maneuver_attributes.get(skill.slug, ()):
+                if attribute == row["attribute"]:
+                    continue
+                alternate = _build_row(
+                    skill, character_skill, attribute=attribute,
+                )
+                alternate.update(
+                    row_kind="maneuver_attribute",
+                    is_context_row=True,
+                    can_edit_specification=False,
+                    display_name=attribute,
+                    quickslot_subentry=f"attribute:{attribute}",
+                )
+                context_rows.append(alternate)
+                for entry in _build_display_context_rows(alternate, skill):
+                    entry["quickslot_subentry"] += f":attribute:{attribute}"
+                    entry["display_name"] += f" ({attribute})"
+                    equipment_rows.append(entry)
+            context_rows.extend(equipment_rows)
             for context_row in context_rows:
                 context_row["quickslot_id"] = row["quickslot_id"]
                 context_row["quickslot_specification"] = (
@@ -6139,6 +6166,15 @@ def _build_skill_rows(
             return False
         return specification.casefold() in _modifier_skill_specification_keys(character_skill.skill)
 
+    maneuver_attributes = {}
+    for modifier in engine.modifier_engine.collect_active_modifiers():
+        if (modifier.target_domain == "rule_flag"
+                and modifier.operator == "set_flag"
+                and modifier.target_key.startswith("maneuver_attribute:")):
+            attribute = modifier.target_key.split(":", 1)[1]
+            for slug in modifier.metadata.get("maneuver_skills", ()):
+                maneuver_attributes.setdefault(slug, {})[attribute] = None
+
     weapon_skills = {}
     equipped_weapon_rows = engine.equipped_weapon_rows()
     equipped_shield_rows = engine.equipped_shield_rows()
@@ -6151,11 +6187,7 @@ def _build_skill_rows(
             if not _is_modifier_only_skill_row(character_skill)
         ]
         if rows_for_skill:
-            visible_rows = []
-            for character_skill in rows_for_skill:
-                row = _build_row(skill, character_skill=character_skill)
-                visible_rows.append(row)
-            _append_skill_rows(skill, visible_rows)
+            _append_skill_rows(skill, rows_for_skill)
             continue
 
     skill_manager_rows: list[dict] = []
@@ -6508,14 +6540,6 @@ def _build_ranked_character_name(character_name, trait_rows):
         if len(titles) > 1 else titles[0]
     )
     return f"{character_name}, {suffix}"
-
-
-@sheet_input()
-def _race_item_ids() -> set[int]:
-    """Return item ids that are reserved as race-starting equipment definitions."""
-    return set(RaceStartingItem.objects.filter(
-        race__isnull=False,
-    ).values_list("item_id", flat=True))
 
 
 def _character_item_image_url(character_item: CharacterItem) -> str:
@@ -7046,6 +7070,16 @@ def _build_inventory_rows(
                         "is_ranged_weapon": ranged_stats is not None,
                         "weapon_type": item_engine.get_weapon_type(),
                         "weapon_min_st": item_engine.get_weapon_min_st(),
+                        "weapon_exclude_strength_modifier": (
+                            item_engine._get_override_value(
+                                "weapon_exclude_strength_modifier_override",
+                                getattr(
+                                    weapon_stats,
+                                    "exclude_strength_modifier",
+                                    False,
+                                ),
+                            )
+                        ),
                         "weapon_maneuver_attribute": (
                             item_engine.get_weapon_maneuver_attribute_mode()
                         ),
@@ -7239,13 +7273,6 @@ def _build_weapon_rows(engine, *, sl_effect_group_id: int | None = None) -> list
         character_item = row["character_item"]
         profile_rows_by_item.setdefault(character_item.pk, []).append(row)
 
-    expanded_row_count_by_item: dict[int, int] = {}
-    for item_id, profile_rows in profile_rows_by_item.items():
-        expanded_row_count_by_item[item_id] = sum(
-            max(1, len(list(profile_row.get("maneuver_options") or [])))
-            for profile_row in profile_rows
-        )
-
     rendered_rows_by_item: dict[int, int] = {}
     for row in raw_rows:
         display = resolve_character_item_display(
@@ -7283,7 +7310,8 @@ def _build_weapon_rows(engine, *, sl_effect_group_id: int | None = None) -> list
             modifier_payloads=magic_modifier_payloads,
             include_condition_blocked=sl_effect_group_id is not None,
         )
-        display_options = list(row.get("maneuver_options") or [])
+        # Damage is shared by all maneuver attributes of a profile.
+        display_options = list(row.get("maneuver_options") or [])[:1]
         if not display_options:
             display_options = [
                 {
@@ -7300,13 +7328,14 @@ def _build_weapon_rows(engine, *, sl_effect_group_id: int | None = None) -> list
             rendered_row_index = total_rendered_rows + option_index
             display_row = {
                 **row,
-                **row.get("damage_by_attribute", {}).get(
-                    maneuver_option["attribute_code"], {}
-                ),
                 "selected_maneuver_option": maneuver_option,
                 "maneuver_option_index": option_index,
                 "is_primary_profile": rendered_row_index == 0,
-                "is_last_profile": rendered_row_index == (expanded_row_count_by_item.get(character_item_id, 1) - 1),
+                "is_last_profile": (
+                    rendered_row_index == len(profile_rows_by_item[
+                        character_item_id
+                    ]) - 1
+                ),
                 "show_weapon_name": rendered_row_index == 0,
                 "counter_effect_rows": _shared_item_card_effect_rows(
                     counter_effect_rows,

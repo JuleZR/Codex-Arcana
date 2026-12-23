@@ -700,6 +700,17 @@ def _read_magic_modifier_payloads(post_data) -> list[dict[str, object]]:
                 base_item_effect_ids = _positive_int_list(
                     payload.get("base_item_effect_ids")
                 )
+                single_id = payload.get("base_item_effect_id")
+                if not base_item_effect_ids and single_id:
+                    base_item_effect_ids = [single_id]
+                if len(base_item_effect_ids) >= 2:
+                    maneuver_id, damage_id = base_item_effect_ids[:2]
+                    first_effect_payload["base_item_effect_id"] = maneuver_id
+                    second_effect_payload["base_item_effect_id"] = damage_id
+                elif base_item_effect_ids:
+                    # Resolve a lone link by target when saving the instance.
+                    for part in (first_effect_payload, second_effect_payload):
+                        part["base_item_effect_ids"] = base_item_effect_ids
                 shared_condition_payload = {
                     key: list(payload[key])
                     for key in ("condition_races", "condition_schools")
@@ -717,10 +728,6 @@ def _read_magic_modifier_payloads(post_data) -> list[dict[str, object]]:
                     second_effect_payload["semantic_effect_source"] = payload[
                         "semantic_effect_source"
                     ]
-                if base_item_effect_ids:
-                    first_effect_payload["base_item_effect_id"] = base_item_effect_ids[0]
-                if len(base_item_effect_ids) > 1:
-                    second_effect_payload["base_item_effect_id"] = base_item_effect_ids[1]
                 payloads.extend(
                     [
                         {
@@ -1184,6 +1191,15 @@ def _save_magic_modifiers(*, source_model, source_id: int, magic_modifier_payloa
             base_item_effect_id = int(payload.get("base_item_effect_id") or 0)
         except (TypeError, ValueError):
             base_item_effect_id = 0
+        if (
+            not base_item_effect_id
+            and kwargs["target_key"] in {MELEE_MANEUVERS, WEAPON_DAMAGE}
+        ):
+            base_item_effect_id = next((
+                pk for pk in payload.get("base_item_effect_ids", [])
+                if pk in base_effects
+                and base_effects[pk].target_key == kwargs["target_key"]
+            ), 0)
         base_effect = base_effects.get(base_item_effect_id)
         counter_effect = existing_effects_by_base_id.get(base_item_effect_id)
         if counter_effect is None and (
@@ -1359,6 +1375,9 @@ def _normalize_redundant_character_item_overrides(
     elif isinstance(weapon, WeaponStats):
         comparisons.update(
             {
+                "weapon_exclude_strength_modifier_override": (
+                    weapon.exclude_strength_modifier
+                ),
                 "weapon_min_st_override": weapon.min_st,
                 "weapon_damage_source_override": weapon.damage_source,
                 "weapon_wield_mode_override": weapon.wield_mode,
@@ -1582,6 +1601,18 @@ def apply_character_item_modifications(
                     post_data.get("weapon_damage_type") or weapon_stats.damage_type
                 ).strip() or weapon_stats.damage_type
             if isinstance(weapon_stats, WeaponStats):
+                if (
+                    "weapon_strength_settings" in post_data
+                    or "weapon_exclude_strength_modifier" in post_data
+                ):
+                    excluded = bool(
+                        post_data.get("weapon_exclude_strength_modifier")
+                    )
+                    setattr(
+                        character_item,
+                        "weapon_exclude_strength_modifier_override",
+                        excluded,
+                    )
                 character_item.weapon_damage_source_override = (
                     weapon_damage_source
                 )
@@ -1794,6 +1825,9 @@ def create_custom_shop_item(post_data, files_data=None, *, catalog_group=None):
                     item=item,
                     min_st=min_st,
                     weapon_type=_read_weapon_type(post_data.get("weapon_type")),
+                    exclude_strength_modifier=bool(
+                        post_data.get("weapon_exclude_strength_modifier")
+                    ),
                     maneuver_attribute_mode=_read_weapon_maneuver_attribute(post_data, "weapon_maneuver_attribute"),
                     damage_source=damage_source,
                     damage_dice_amount=_read_int(post_data, "weapon_damage_dice_amount", 1, minimum=1),

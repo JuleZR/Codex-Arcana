@@ -35,7 +35,7 @@ SEMANTIC_EFFECT_AREA_GROUPS = (
     )),
     ("Kampf & Waffen", (
         "combat", "damage_source", "attack_type_damage",
-        "choice_attack_damage", "weapon", "weapon_range",
+        "choice_attack_damage", "weapon", "weapon_range", "maneuver_attribute",
     )),
     ("Bewegung", ("movement", "creature_movement", "movement_exclusion")),
     ("Gegenstände", ("item", "item_category")),

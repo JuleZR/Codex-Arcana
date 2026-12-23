@@ -170,6 +170,7 @@
     }
     var allowedByArea = {
       skill_exclusion: [""],
+      maneuver_attribute: [""],
       rule_flag: [""],
       learning_slot: ["", "school_level"],
       item: ["", "fame_total", "rune_crafter_level"],
@@ -213,7 +214,8 @@
     syncScaling(root);
 
     var isRuleFlag = area.value === "rule_flag";
-    var hasWeaponSkillFilter = area.value === "combat" || area.value === "damage_source";
+    var isManeuverAttribute = area.value === "maneuver_attribute";
+    var hasWeaponSkillFilter = isManeuverAttribute || area.value === "combat" || area.value === "damage_source";
     var isWeaponRange = area.value === "weapon_range";
     var isChoiceBinding = area.value === "choice_binding";
     var isExclusion = area.value === "skill_exclusion";
@@ -237,8 +239,8 @@
     setRowVisible(root, "simple_weapon_type_filter", isWeaponRange);
     setRowVisible(root, "simple_weapon_type_contains_filter", isWeaponRange);
     setRowVisible(root, "simple_weapon_item_filter", isWeaponRange);
-    setRowVisible(root, "simple_operator", true);
-    setRowVisible(root, "simple_value", !isRuleFlag && !isExclusion);
+    setRowVisible(root, "simple_operator", !isManeuverAttribute);
+    setRowVisible(root, "simple_value", !isManeuverAttribute && !isRuleFlag && !isExclusion);
     setRowVisible(root, "target_choice_definition", isChoiceBinding || hasChoiceBinding);
     setRowVisible(root, "target_race_choice_definition", isChoiceBinding || hasChoiceBinding);
     setRowVisible(root, "target_skills", isMultiSkill || hasMultiSkill);

@@ -17,6 +17,7 @@ from charsheet.constants import (
     SOURCE_ITEM_RUNE,
     TWO_HANDED,
     VERSATILE,
+    WEAPON_APPLY_STRENGTH,
     WEAPON_DAMAGE,
     WEAPON_DAMAGE_DICE,
     WEAPON_MANEUVER_DAMAGE,
@@ -30,12 +31,42 @@ from charsheet.modifiers.definitions import (
 )
 from charsheet.modifiers.targets import TargetResolver
 from charsheet.modifiers.rounding import divide_semantic_value
-from charsheet.models import ArmorStats, CharacterItem
+from charsheet.models import ArmorStats, CharacterItem, RaceStartingItem
 
 from .item_engine import ItemEngine
 
 
 LOCAL_WEAPON_DAMAGE_SOURCE_TYPES = {"item", "characteritem", SOURCE_ITEM_RUNE}
+
+
+@sheet_input()
+def race_item_ids() -> set[int]:
+    return set(RaceStartingItem.objects.filter(
+        race__isnull=False,
+    ).values_list("item_id", flat=True))
+
+
+def _weapon_damage_attribute(engine, item_engine, item, context, primary):
+    stats = item_engine._get_offensive_stats()
+    if (
+        not hasattr(stats, "exclude_strength_modifier")
+        or (item.equip_locked and item.item_id in race_item_ids())
+    ):
+        code = primary["attribute_code"]
+        return ("" if code == "-" else code), primary["attribute_modifier"]
+
+    excluded = stats.exclude_strength_modifier
+    override = item.weapon_exclude_strength_modifier_override
+    if override is not None and (
+        item_engine.weapon_stats is None
+        or stats == item_engine._default_weapon_stats
+    ):
+        excluded = override
+    if excluded and not engine.modifier_engine.resolve_flags(
+        context=context
+    ).get(WEAPON_APPLY_STRENGTH):
+        return "", 0
+    return ATTR_ST, engine.attribute_modifier(ATTR_ST)
 
 
 def _weapon_profiles_for_character_size(
@@ -876,24 +907,13 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
                 + weapon_damage_modifier
                 + item_specific_damage_modifier
             )
-            damage_by_attribute = {}
-            for option in maneuver_options:
-                code = option["attribute_code"]
-                modifier = option["attribute_modifier"]
-                base = damage_stat_modifier + modifier
-                total = base + common_damage_bonus
-                display = f"{total:+d}" if total else "0"
-                damage_by_attribute[code] = {
-                    "damage_attribute_code": "" if code == "-" else code,
-                    "damage_attribute_modifier": modifier,
-                    "base_dmg_mod": base,
-                    "base_dmg_mod_display": f"{base:+d}" if base else "0",
-                    "dmg_mod": total,
-                    "dmg_mod_display": display,
-                    "with_bel": total,
-                    "with_bel_display": display,
-                }
-            primary_code = primary_maneuver_option["attribute_code"]
+            code, modifier = _weapon_damage_attribute(
+                engine, item_engine, character_item, weapon_context,
+                primary_maneuver_option,
+            )
+            base = damage_stat_modifier + modifier
+            total = base + common_damage_bonus
+            display = f"{total:+d}" if total else "0"
             profiles = _weapon_profiles_for_character_size(
                 engine,
                 item_engine,
@@ -927,8 +947,14 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
                         ),
                         "quality": item_engine.get_effective_quality(),
                         "quality_color": item_engine.get_quality_color(),
-                        **damage_by_attribute[primary_code],
-                        "damage_by_attribute": damage_by_attribute,
+                        "damage_attribute_code": code,
+                        "damage_attribute_modifier": modifier,
+                        "base_dmg_mod": base,
+                        "base_dmg_mod_display": f"{base:+d}" if base else "0",
+                        "dmg_mod": total,
+                        "dmg_mod_display": display,
+                        "with_bel": total,
+                        "with_bel_display": display,
                         "maneuver_options": maneuver_options,
                         "maneuver_mod_display": " / ".join(
                             f"{option['attribute_code']} "

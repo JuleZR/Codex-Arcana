@@ -9,7 +9,7 @@ import { initSkillSpecModal } from "./skill_spec_modal.js";
 import { initTechniqueSpecModal } from "./technique_spec_modal.js?v=20261018-specification-title";
 import { initTraitSpecModal } from "./trait_spec_modal.js?v=20261030-lineage-title";
 import { initTooltips } from "./tooltip.js?v=20261216-windows";
-import { initInventoryMenu } from "./inventory_menu.js?v=20261223-weapon-stats";
+import { initInventoryMenu } from "./inventory_menu.js?v=20261223-strength-damage";
 import { initDamagePanel } from "./damage_panel.js?v=20261113-semantic-infinity";
 import { initSpellPanel } from "./spell_panel.js?v=20261113-semantic-infinity";
 import { initLessonPanel } from "./lesson_panel.js?v=20261113-semantic-infinity";
@@ -20,7 +20,7 @@ import { initSchoolsPanel, initWmArcanaFilter } from "./schools_panel.js?v=20261
 import { initMobileHud } from "./mobile_hud.js?v=20261113-semantic-infinity";
 import { initSkillManager } from "./skill_manager.js?v=20261006-skill-sorting2";
 import { initArmorPanel } from "./armor_panel.js?v=20261006-item-damage";
-import { initBattleCalculator } from "./battle_calculator.js?v=20260731a";
+import { initBattleCalculator } from "./battle_calculator.js?v=20261223-strength-damage";
 import { initCarryLoadToggle } from "./carry_load_toggle.js?v=20260919b";
 import { initCharacterAppearanceModal } from "./character_appearance_modal.js";
 import { initCardHand } from "./card_hand.js?v=20261001-mobile-tray3";

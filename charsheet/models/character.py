@@ -538,6 +538,10 @@ class CharacterItem(models.Model):
         related_name="character_item_overrides",
     )
     weapon_min_st_override = models.PositiveIntegerField(null=True, blank=True)
+    weapon_exclude_strength_modifier_override = models.BooleanField(
+        "Keinen Stärkemodifikator auf Schaden anwenden",
+        null=True, blank=True,
+    )
     weapon_maneuver_attribute_override = models.CharField(
         max_length=10,
         choices=WEAPON_MANEUVER_ATTRIBUTE_CHOICES,
