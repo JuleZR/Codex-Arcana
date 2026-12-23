@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import cached_property
 
 from django.apps import apps
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
@@ -1762,8 +1763,9 @@ class CharacterCreationEngine:
                         ))
         return modifiers
 
-    def skill_exclusion(self, skill_slug, *, specification=None):
-        """Evaluate selections from every phase through the shared resolver."""
+    @cached_property
+    def _skill_exclusion_resolver(self):
+        """Build the shared rules once for this draft snapshot."""
         schools = list(School.objects.filter(
             pk__in=[
                 self._to_int(key)
@@ -1784,6 +1786,11 @@ class CharacterCreationEngine:
                 **self.phase_3_disadvantages(), **self.phase_4_advantages(),
             },
         )
+        return engine, schools
+
+    def skill_exclusion(self, skill_slug, *, specification=None):
+        """Evaluate selections from every phase through the shared resolver."""
+        engine, schools = self._skill_exclusion_resolver
         return engine.skill_exclusion(
             skill_slug, specification=specification,
             context={
