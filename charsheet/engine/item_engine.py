@@ -600,27 +600,20 @@ class ItemEngine:
     def get_weapon_maneuver_attribute_mode(self) -> str:
         """Return the active attribute mode for this weapon's maneuvers."""
 
-        # Bei einem konkret ausgewählten WeaponStats-Profil gilt dessen
-        # Attributseinstellung und nicht der globale CharacterItem-Override.
-        if self.weapon_stats is not None:
-            return str(
-                self.weapon_stats.maneuver_attribute_mode
-                or WEAPON_MANEUVER_ATTRIBUTE_ST
-            )
-
-        stats = self._get_offensive_stats()
+        stats = self.weapon_stats or self._get_offensive_stats()
         if not stats:
             return WEAPON_MANEUVER_ATTRIBUTE_ST
 
+        override = self._get_override_value(
+            "weapon_maneuver_attribute_override", None
+        )
+        # The workshop edits the default profile only.
+        if override and (
+            self.weapon_stats is None or stats == self._default_weapon_stats
+        ):
+            return str(override)
         return str(
-            self._get_override_value(
-                "weapon_maneuver_attribute_override",
-                getattr(
-                    stats,
-                    "maneuver_attribute_mode",
-                    WEAPON_MANEUVER_ATTRIBUTE_ST,
-                ),
-            )
+            getattr(stats, "maneuver_attribute_mode", None)
             or WEAPON_MANEUVER_ATTRIBUTE_ST
         )
 
