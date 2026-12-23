@@ -397,9 +397,6 @@ class BattleCalculatorEngine:
         if size_modifier:
             entries.append(cls._modifier_entry("GK", cls._format_modifier(size_modifier), source=engine.size_class()))
         entries.extend(cls._build_character_item_stat_modifier_rows(engine, row["character_item"], MELEE_MANEUVERS))
-        bel_malus = cls._safe_int(row.get("bel_malus"))
-        if bel_malus:
-            entries.append(cls._modifier_entry("Belastung", cls._format_modifier(bel_malus), source="Charakterzustand"))
         return entries
 
     @classmethod
@@ -539,7 +536,15 @@ class BattleCalculatorEngine:
                     "character_skill_id": cls._safe_int(row.get("character_skill_id")) or None,
                     "label": label,
                     "category": str(row.get("category_name") or ""),
-                    "maneuver_value": cls._safe_int(row.get("total_value")),
+                    "maneuver_value": cls._safe_int(
+                        row.get(
+                            "with_load_total_value", row.get("total_value"),
+                        )
+                    ),
+                    "carry_base": (
+                        row.get("carry_base_value")
+                        if row.get("carry_affected") else None
+                    ),
                     "attribute": attribute_code,
                     "family": family,
                 }
@@ -566,7 +571,15 @@ class BattleCalculatorEngine:
                     "character_skill_id": None,
                     "label": f"{base_label} - {context_label}" if context_label else base_label,
                     "category": "Waffenkontext",
-                    "maneuver_value": cls._safe_int(row.get("total_value")),
+                    "maneuver_value": cls._safe_int(
+                        row.get(
+                            "with_load_total_value", row.get("total_value"),
+                        )
+                    ),
+                    "carry_base": (
+                        row.get("carry_base_value")
+                        if row.get("carry_affected") else None
+                    ),
                     "attribute": str(row.get("attribute") or ""),
                     "family": str(row.get("family") or "").replace("_", " ").strip(),
                 }
@@ -593,7 +606,11 @@ class BattleCalculatorEngine:
             )
             if not damage_tuple:
                 continue
-            weapon_stats = getattr(item, "rangedweaponstats", None) or getattr(item, "weaponstats", None)
+            weapon_stats = (
+                getattr(item, "rangedweaponstats", None)
+                or row.get("weapon_stats")
+                or getattr(item, "weaponstats", None)
+            )
             skill_ids = []
             if weapon_stats is not None:
                 skill_ids = [skill.id for skill in weapon_stats.skills.all()]
@@ -666,6 +683,7 @@ class BattleCalculatorEngine:
                         "character_skill_id": base_option.get("character_skill_id"),
                         "label": label,
                         "category": "Waffenkontext",
+                        "carry_base": base_option.get("carry_base"),
                         "maneuver_value": cls._safe_int(base_option.get("maneuver_value")),
                         "attribute": str(base_option.get("attribute") or ""),
                         "family": str(base_option.get("family") or ""),

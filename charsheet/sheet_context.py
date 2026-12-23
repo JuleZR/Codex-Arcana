@@ -27,6 +27,7 @@ from charsheet.constants import (
     ATTR_GE,
     ATTR_INT,
     ATTR_KON,
+    ATTR_SPEC,
     ATTR_ST,
     ATTR_WA,
     ATTR_WILL,
@@ -4262,9 +4263,6 @@ def _filter_item_tooltip_rows_for_display(
 def _build_weapon_calculation_tooltip(
     engine,
     row: dict[str, object],
-    *,
-    extra_load_penalty: int = 0,
-    extra_load_label: str = "Traglast",
 ) -> str:
     """Return a detailed damage-modifier ledger for one equipped weapon row."""
     character_item = row["character_item"]
@@ -4325,10 +4323,7 @@ def _build_weapon_calculation_tooltip(
             }
         )
     rows.extend(item_damage_rows)
-    rows.append({"label": "Belastung", "value": row["bel_malus_display"]})
-    if extra_load_penalty:
-        rows.append({"label": extra_load_label, "value": format_modifier(extra_load_penalty)})
-    total_value = int(row.get("with_bel_value", row.get("with_bel", 0)) or 0) + int(extra_load_penalty or 0)
+    total_value = int(row["dmg_mod"])
     rows.append({"label": "= Gesamt", "value": format_modifier(total_value), "tone": "total"})
     conditional_modifiers = _conditional_weapon_modifier_lines(
         engine,
@@ -5624,13 +5619,19 @@ def _build_skill_rows(
         return int(engine._skill_size_modifier(skill))
 
     def _build_row(skill: Skill, character_skill=None, *, specification_override: str | None = None) -> dict:
-        attribute_modifier = int(engine.attribute_modifier(skill.attribute.short_name))
+        attribute = getattr(skill.attribute, "short_name", ATTR_SPEC)
+        attribute_modifier = int(engine.attribute_modifier(attribute))
         if specification_override is not None:
             specification = (specification_override or "").strip() or "*"
         else:
             specification = ((character_skill.specification if character_skill is not None else "*") or "").strip()
         raw_modifiers = int(engine._skill_modifiers(skill.slug, specification=specification))
-        skill_carry_penalty = engine.skill_carry_penalty(skill.slug)
+        affected = attribute in CARRY_ATTRIBUTES
+        equipment_penalty = load_penalty if affected else 0
+        skill_carry_penalty = engine.carry_penalty(
+            "skill", attribute=attribute,
+        )
+        skill_penalty = equipment_penalty + skill_carry_penalty
         base_rank = int(character_skill.level) if character_skill is not None else 0
         rank_bonus = int(engine.skill_rank_bonus(
             skill.slug, specification=specification, learned_rank=base_rank,
@@ -5659,7 +5660,7 @@ def _build_skill_rows(
         size_modifier = _skill_size_modifier(skill)
         total_with_load = rank + attribute_modifier + raw_modifiers + size_modifier
         conditional_modifiers = _skill_conditional_modifier_lines(skill, specification)
-        for variant in conditional_encumbrance_variants:
+        for variant in conditional_encumbrance_variants if affected else ():
             conditional_modifiers.append(
                 f"{format_modifier(int(variant['value_delta']))} {_condition_tooltip(str(variant['condition_text']))}"
             )
@@ -5681,23 +5682,27 @@ def _build_skill_rows(
             "category_name": skill.category.name,
             "category_slug": skill.category.slug,
             "family": skill.family,
-            "attribute": skill.attribute.short_name,
+            "attribute": attribute,
             "attribute_mod": format_modifier(attribute_modifier),
             "attribute_mod_value": attribute_modifier,
             "rank": rank,
             "rank_value": rank,
             "base_rank_value": base_rank,
             "rank_bonus_value": rank_bonus,
-            "misc_mod": format_modifier(raw_modifiers - load_penalty - skill_carry_penalty),
-            "misc_mod_value": raw_modifiers - load_penalty - skill_carry_penalty,
+            "misc_mod": format_modifier(raw_modifiers - skill_penalty),
+            "misc_mod_value": raw_modifiers - skill_penalty,
             "size_mod_value": size_modifier,
-            "total": total_with_load - load_penalty - skill_carry_penalty,
-            "total_value": total_with_load - load_penalty - skill_carry_penalty,
+            "total": total_with_load - skill_penalty,
+            "total_value": total_with_load - skill_penalty,
             "with_load_total": total_with_load,
             "with_load_total_value": total_with_load,
             "calculation_tooltip": _build_core_stat_tooltip(
                 [
-                    {"label": "Eigenschaft", "value": format_modifier(attribute_modifier), "source": skill.attribute.short_name},
+                    {
+                        "label": "Eigenschaft",
+                        "value": format_modifier(attribute_modifier),
+                        "source": attribute,
+                    },
                     {"label": "Rang", "value": base_rank},
                     *(
                         [{
@@ -5724,7 +5729,10 @@ def _build_skill_rows(
                         skill_id=skill.id,
                         specification=specification,
                     ),
-                    {"label": "Belastung", "value": format_modifier(load_penalty)},
+                    *([{
+                        "label": "Belastung",
+                        "value": format_modifier(equipment_penalty),
+                    }] if affected else []),
                     *(
                         [{"label": "Traglast", "value": format_modifier(skill_carry_penalty)}]
                         if skill_carry_penalty else []
@@ -7340,7 +7348,6 @@ def _build_weapon_rows(engine, *, sl_effect_group_id: int | None = None) -> list
                 ),
                 "rune_rows": _collect_rune_rows(item=row["item"], character_item=row["character_item"]),
                 "maneuver_mod_display": maneuver_option["total_modifier_display"],
-                "with_bel_value": int(row.get("with_bel", 0) or 0),
                 "maneuver_with_bel_display": maneuver_option["with_bel_display"],
                 "maneuver_attribute_label": maneuver_option["attribute_code"],
                 "maneuver_attribute_modifier": int(maneuver_option.get("attribute_modifier", 0) or 0),
@@ -9605,6 +9612,9 @@ def build_temporary_attribute_context(
     battle_calculator_payload = BattleCalculatorEngine.build_payload(engine, skill_rows, weapon_rows)
 
     initiative_value = engine.calculate_initiative()
+    initiative_base_display = format_modifier(
+        initiative_value - load_penalty - carry_penalty
+    )
     initiative_wa_mod = engine.attribute_modifier(ATTR_WA)
     initiative_wound_penalty = engine.current_wound_penalty()
     current_wound_stage, _current_wound_penalty_stage = engine.current_wound_stage()
@@ -9746,11 +9756,11 @@ def build_temporary_attribute_context(
             "load_tooltip": _build_combined_load_tooltip(engine, carry_state, carry_enabled=character.carry_load_enabled),
             "load_value_with_carry": load_penalty + carry_penalty,
             "load_tooltip_with_carry": _build_combined_load_tooltip(engine, carry_state, carry_enabled=True),
-            "initiative_display": format_modifier(initiative_value - carry_penalty),
-            "initiative_with_load_display": format_modifier(initiative_value + load_penalty),
-            "initiative_with_load_value": initiative_value + load_penalty,
+            "initiative_display": initiative_base_display,
+            "initiative_with_load_display": format_modifier(initiative_value),
+            "initiative_with_load_value": initiative_value,
             "initiative_carry_base": (
-                initiative_value + load_penalty - carry_penalty
+                initiative_value - carry_penalty
             ),
             "initiative_condition_badge": _build_core_stat_condition_badge(engine, INITIATIVE),
             "initiative_tooltip": _build_core_stat_tooltip(
@@ -9758,7 +9768,11 @@ def build_temporary_attribute_context(
                     {"label": "WA-Bonus/Malus", "value": format_modifier(initiative_wa_mod)},
                     {"label": "Wundmalus", "value": format_modifier(initiative_wound_penalty)},
                     *_build_modifier_breakdown_rows(engine, INITIATIVE),
-                    {"label": "= Gesamt", "value": format_modifier(initiative_value - carry_penalty), "tone": "total"},
+                    {
+                        "label": "= Gesamt",
+                        "value": initiative_base_display,
+                        "tone": "total",
+                    },
                 ],
                 conditional_modifiers=_conditional_core_stat_modifiers(engine, INITIATIVE),
             ),
@@ -9769,7 +9783,11 @@ def build_temporary_attribute_context(
                     *_build_modifier_breakdown_rows(engine, INITIATIVE),
                     *([{"label": "Traglast", "value": format_modifier(carry_penalty)}] if carry_penalty else []),
                     {"label": "Belastung", "value": format_modifier(load_penalty)},
-                    {"label": "= Gesamt", "value": format_modifier(initiative_value + load_penalty), "tone": "total"},
+                    {
+                        "label": "= Gesamt",
+                        "value": format_modifier(initiative_value),
+                        "tone": "total",
+                    },
                 ],
                 conditional_modifiers=_conditional_core_stat_modifiers(engine, INITIATIVE),
             ),
@@ -9780,7 +9798,11 @@ def build_temporary_attribute_context(
                     *_build_modifier_breakdown_rows(engine, INITIATIVE),
                     {"label": "Rüstungsbelastung", "value": format_modifier(load_penalty)},
                     *([{"label": "Traglast", "value": format_modifier(carry_penalty), "source": str(carry_state["state_label"])}] if carry_penalty else []),
-                    {"label": "= Gesamt", "value": format_modifier(initiative_value + load_penalty), "tone": "total"},
+                    {
+                        "label": "= Gesamt",
+                        "value": format_modifier(initiative_value),
+                        "tone": "total",
+                    },
                 ],
                 conditional_modifiers=_conditional_core_stat_modifiers(engine, INITIATIVE),
             ),
@@ -10559,6 +10581,9 @@ def build_character_sheet_context(
     daemonic_power_panel = _build_daemonic_power_panel(character, engine)
 
     initiative_value = engine.calculate_initiative()
+    initiative_base_display = format_modifier(
+        initiative_value - load_penalty - carry_penalty
+    )
     initiative_wa_mod = engine.attribute_modifier(ATTR_WA)
     initiative_wound_penalty = engine.current_wound_penalty()
     current_wound_stage, _current_wound_penalty_stage = engine.current_wound_stage()
@@ -11314,20 +11339,26 @@ def build_character_sheet_context(
             "load_tooltip": load_tooltip,
             "load_value_with_carry": load_penalty + carry_penalty,
             "load_tooltip_with_carry": load_tooltip_with_carry,
-            "initiative_display": format_modifier(initiative_value - carry_penalty),
-            "initiative_with_load_display": format_modifier(initiative_value + load_penalty),
-            "initiative_with_load_value": initiative_value + load_penalty,
+            "initiative_display": initiative_base_display,
+            "initiative_with_load_display": format_modifier(initiative_value),
+            "initiative_with_load_value": initiative_value,
             "initiative_carry_base": (
-                initiative_value + load_penalty - carry_penalty
+                initiative_value - carry_penalty
             ),
-            "initiative_with_load_display_with_carry": format_modifier(initiative_value + load_penalty),
+            "initiative_with_load_display_with_carry": format_modifier(
+                initiative_value
+            ),
             "initiative_condition_badge": _build_core_stat_condition_badge(engine, INITIATIVE),
             "initiative_tooltip": _build_core_stat_tooltip(
                 [
                     {"label": "WA-Bonus/Malus", "value": format_modifier(initiative_wa_mod)},
                     {"label": "Wundmalus", "value": format_modifier(initiative_wound_penalty)},
                     *_build_modifier_breakdown_rows(engine, INITIATIVE),
-                    {"label": "= Gesamt", "value": format_modifier(initiative_value - carry_penalty), "tone": "total"},
+                    {
+                        "label": "= Gesamt",
+                        "value": initiative_base_display,
+                        "tone": "total",
+                    },
                 ],
                 conditional_modifiers=_conditional_core_stat_modifiers(engine, INITIATIVE),
             ),
@@ -11338,7 +11369,11 @@ def build_character_sheet_context(
                     *_build_modifier_breakdown_rows(engine, INITIATIVE),
                     *([{"label": "Traglast", "value": format_modifier(carry_penalty)}] if carry_penalty else []),
                     {"label": "Belastung", "value": format_modifier(load_penalty)},
-                    {"label": "= Gesamt", "value": format_modifier(initiative_value + load_penalty), "tone": "total"},
+                    {
+                        "label": "= Gesamt",
+                        "value": format_modifier(initiative_value),
+                        "tone": "total",
+                    },
                 ],
                 conditional_modifiers=_conditional_core_stat_modifiers(engine, INITIATIVE),
             ),
@@ -11351,7 +11386,7 @@ def build_character_sheet_context(
                     *([{"label": "Traglast", "value": format_modifier(carry_penalty), "source": str(carry_state["state_label"])}] if carry_penalty else []),
                     {
                         "label": "= Gesamt",
-                        "value": format_modifier(initiative_value + load_penalty),
+                        "value": format_modifier(initiative_value),
                         "tone": "total",
                     },
                 ],

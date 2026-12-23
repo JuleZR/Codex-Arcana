@@ -71,6 +71,7 @@ def calculate_initiative(engine, context=None) -> int:
         contributions[ATTR_WA]
         + engine.current_wound_penalty()
         + engine._resolve_stat_modifiers(INITIATIVE)
+        + engine.load_penalty()
         + engine.carry_penalty("initiative")
     )
 

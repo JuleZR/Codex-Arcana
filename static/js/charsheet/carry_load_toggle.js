@@ -43,6 +43,11 @@ function calculateCarryPenalty() {
   return 0;
 }
 
+export function currentCarryPenalty() {
+  if (!document.querySelector("[data-carry-load-toggle]")) return null;
+  return isCarryLoadEnabled() ? calculateCarryPenalty() : 0;
+}
+
 function applyValueAndTooltip(element, penalty) {
   const base = readInteger(element.dataset.carryBase);
   const applied = element.dataset.carryAffected === "0" ? 0 : penalty;
@@ -51,6 +56,17 @@ function applyValueAndTooltip(element, penalty) {
     element.textContent = element.dataset.format === "modifier" ? formatModifier(total) : String(total);
   }
   element.dataset.carryOriginalTooltip ??= element.dataset.tooltip || "";
+  if (element.hasAttribute("data-carry-tooltip-only")) {
+    const title = "**Belastung auf Zauberwürfe**";
+    const original = element.dataset.carryOriginalTooltip.split(title)[0].trimEnd();
+    element.dataset.tooltip = total ? [
+      original, title, "| Quelle | Malus |", "| --- | --- |",
+      `| Rüstung/Schild | ${base >= 0 ? "+" : ""}${base} |`,
+      ...(applied ? [`| Traglast | ${formatModifier(applied)} |`] : []),
+      `| **= Gesamt** | \`**${formatModifier(total)}**\` |`,
+    ].join("\n") : original;
+    return;
+  }
   const lines = element.dataset.carryOriginalTooltip.split("\n")
     .filter((line) => !/^\| Traglast(?: |\[)/.test(line));
   const totalIndex = lines.findIndex((line) => line.startsWith("| **= Gesamt** |"));
@@ -131,6 +147,7 @@ function applyCarryLoadState(enabled) {
     applyCarrySeverity(button, enabled, carryPenalty);
   });
   const penalty = enabled ? carryPenalty : 0;
+  document.dispatchEvent(new CustomEvent("charsheet:carry-updated"));
   document.querySelectorAll("[data-carry-value]").forEach((element) => {
     applyValueAndTooltip(element, penalty);
   });

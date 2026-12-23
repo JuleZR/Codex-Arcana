@@ -753,7 +753,7 @@ def _build_equipped_weapon_rows(engine) -> list[dict]:
 def weapon_rows_for_items(engine, character_items) -> list[dict]:
     """Resolve existing weapon profiles for concrete owned items."""
     rows: list[dict] = []
-    bel_malus = engine.load_penalty()
+    # Combat skills already include their applicable load penalty.
     strength = int(engine.attributes().get(ATTR_ST, 0) or 0)
     for character_item in character_items:
         base_item_engine = ItemEngine(character_item)
@@ -824,10 +824,10 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
                             if total_maneuver_modifier
                             else "0"
                         ),
-                        "with_bel": total_maneuver_modifier + bel_malus,
+                        "with_bel": total_maneuver_modifier,
                         "with_bel_display": (
-                            f"{(total_maneuver_modifier + bel_malus):+d}"
-                            if (total_maneuver_modifier + bel_malus)
+                            f"{total_maneuver_modifier:+d}"
+                            if total_maneuver_modifier
                             else "0"
                         ),
                     }
@@ -845,10 +845,10 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
                             if total_maneuver_modifier
                             else "0"
                         ),
-                        "with_bel": total_maneuver_modifier + bel_malus,
+                        "with_bel": total_maneuver_modifier,
                         "with_bel_display": (
-                            f"{(total_maneuver_modifier + bel_malus):+d}"
-                            if (total_maneuver_modifier + bel_malus)
+                            f"{total_maneuver_modifier:+d}"
+                            if total_maneuver_modifier
                             else "0"
                         ),
                     }
@@ -962,14 +962,10 @@ def weapon_rows_for_items(engine, character_items) -> list[dict]:
                         "damage_stat_modifier": damage_stat_modifier,
                         "weapon_damage_modifier": weapon_damage_modifier,
                         "damage_attribute_code": damage_attribute_code,
-                        "bel_malus": bel_malus,
-                        "bel_malus_display": (
-                            f"{bel_malus:+d}" if bel_malus else "0"
-                        ),
-                        "with_bel": total_damage_modifier + bel_malus,
+                        "with_bel": total_damage_modifier,
                         "with_bel_display": (
-                            f"{(total_damage_modifier + bel_malus):+d}"
-                            if (total_damage_modifier + bel_malus)
+                            f"{total_damage_modifier:+d}"
+                            if total_damage_modifier
                             else "0"
                         ),
                         "maneuver_with_bel_display": " / ".join(

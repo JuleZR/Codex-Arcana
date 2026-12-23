@@ -1,5 +1,8 @@
 ﻿import { parseJsonScript, readInt } from "./utils.js";
 
+import { currentCarryPenalty } from "./carry_load_toggle.js";
+
+let activeCarryRefresh = null;
 const STORAGE_KEY = "charsheet.battleCalculator.state";
 let activeBattleCalculatorRefresh = null;
 let battleCalculatorRefreshListenerBound = false;
@@ -369,7 +372,10 @@ export function initBattleCalculator() {
 
   function syncAttackFromSelectedSkill() {
     const option = currentAttack();
-    maneuverValueInput.value = String(readInt(option?.maneuver_value, 0));
+    const penalty = currentCarryPenalty();
+    maneuverValueInput.value = String(option?.carry_base != null && penalty != null
+      ? option.carry_base + penalty
+      : readInt(option?.maneuver_value, 0));
   }
 
   function syncSharedSuccesses(value) {
@@ -734,7 +740,13 @@ export function initBattleCalculator() {
     renderModifierPanels();
     saveCurrentState();
   };
+  activeCarryRefresh = () => {
+    if (currentAttack()?.carry_base == null) return;
+    syncAttackFromSelectedSkill();
+    updateAttackResult();
+  };
   if (!battleCalculatorRefreshListenerBound) {
+    document.addEventListener("charsheet:carry-updated", () => activeCarryRefresh?.());
     battleCalculatorRefreshListenerBound = true;
     document.addEventListener("charsheet:battle-calculator-data-updated", () => {
       activeBattleCalculatorRefresh?.();

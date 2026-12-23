@@ -240,7 +240,7 @@ def build_quickslot_actions(character, engine):
             })
     actions.append({
         "type": "initiative", "id": "initiative", "label": "Initiative",
-        "modifier": engine.calculate_initiative() + engine.load_penalty(),
+        "modifier": engine.calculate_initiative(),
         "available": True,
     })
     return actions

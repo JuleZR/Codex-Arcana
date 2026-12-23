@@ -221,7 +221,9 @@ class CharacterEngine:
                 "skill_id": entry.skill_id,
                 "level": entry.level,
                 "category": entry.skill.category.slug,
-                "attribute": entry.skill.attribute.short_name,
+                "attribute": getattr(
+                    entry.skill.attribute, "short_name", ATTR_SPEC,
+                ),
             }
         return skills
 
@@ -952,7 +954,7 @@ class CharacterEngine:
     get_bel = character_equipment.get_bel
     load_penalty = character_equipment.load_penalty
     carry_penalty = character_carry.carry_penalty
-    skill_carry_penalty = character_carry.skill_carry_penalty
+    skill_load_penalties = character_carry.skill_load_penalties
     natural_flight_blocked_by_load = (
         character_carry.natural_flight_blocked_by_load
     )
@@ -1320,7 +1322,7 @@ class CharacterEngine:
         attr_short = (
             learned_info["attribute"]
             if learned_info is not None
-            else skill_definition.attribute.short_name
+            else getattr(skill_definition.attribute, "short_name", ATTR_SPEC)
         )
         level = int(learned_info["level"]) if learned_info is not None else 0
         level += self.skill_rank_bonus(skill_slug, learned_rank=level)
@@ -1357,7 +1359,9 @@ class CharacterEngine:
             return 0
         return (
             self.skill_rank_bonus(skill_slug)
-            + int(self.attribute_modifier(skill_definition.attribute.short_name))
+            + self.attribute_modifier(
+                getattr(skill_definition.attribute, "short_name", ATTR_SPEC)
+            )
         )
 
     def _build_technique_state(
@@ -1472,8 +1476,7 @@ class CharacterEngine:
 
         modifier_parts = [
             self.current_wound_penalty(),
-            self.load_penalty(),
-            self.skill_carry_penalty(skill_slug),
+            *self.skill_load_penalties(skill_slug),
             self.modifier_total_for_skill(skill_slug, specification=specification),
         ]
         if category_slug:

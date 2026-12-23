@@ -537,14 +537,9 @@ def game_master_screen(request, group_id: int):
             if character_blood
             else min(max_kp, max(0, int(character.current_arcane_power or 0)))
         )
-        initiative = (
-            int(engine.calculate_initiative())
-            - engine.carry_penalty("initiative")
-        )
-        armor_load_penalty = int(engine.load_penalty())
-        carry_state = ItemEngine.carry_state_for_character(character)
-        carry_penalty = int(carry_state["penalty"]) if character.carry_load_enabled else 0
-        load_penalty = armor_load_penalty + carry_penalty
+        initiative_with_load = engine.calculate_initiative()
+        load_penalty = engine.load_penalty() + engine.carry_penalty("load")
+        initiative = initiative_with_load - load_penalty
         wound_stage, _wound_stage_penalty = engine.current_wound_stage()
         wound_penalty = engine.current_wound_penalty()
         is_dead = wound_stage == "Tod"
@@ -596,10 +591,10 @@ def game_master_screen(request, group_id: int):
                 "potential": character_blood.potential if character_blood else engine.calculate_potential(),
                 "total_armor": engine.get_grs(),
                 "initiative": initiative,
-                "initiative_with_load": initiative + load_penalty,
+                "initiative_with_load": initiative_with_load,
                 "initiative_display": format_modifier(initiative),
                 "initiative_with_load_display": format_modifier(
-                    initiative + load_penalty
+                    initiative_with_load
                 ),
                 "load_penalty": load_penalty,
                 "wound_stage": wound_stage,
@@ -3051,12 +3046,7 @@ def group_inventory_transfer_state(request, group_id: int):
                 character.current_arcane_power,
                 character.vampire_intelligent_blood,
                 character.vampire_animal_blood,
-                int(engine.load_penalty())
-                + (
-                    int(ItemEngine.carry_state_for_character(character)["penalty"])
-                    if character.carry_load_enabled
-                    else 0
-                ),
+                engine.load_penalty() + engine.carry_penalty("load"),
                 engine.get_grs(),
                 int(character.carry_load_enabled),
                 ",".join(

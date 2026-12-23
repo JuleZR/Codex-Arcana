@@ -25,12 +25,19 @@ def carry_penalty(engine, target="initiative", *, attribute=None):
     return int(engine._carry_state["penalty"])
 
 
-def skill_carry_penalty(engine, skill_slug):
+def skill_load_penalties(engine, skill_slug):
     """Use the governing attribute, never a translated skill name."""
     skill = engine._skill_definitions_by_slug.get(skill_slug)
-    if skill is None:
-        return 0
-    return engine.carry_penalty("skill", attribute=skill.attribute.short_name)
+    learned = engine.skills().get(skill_slug)
+    attribute = (
+        learned["attribute"] if learned is not None
+        else getattr(getattr(skill, "attribute", None), "short_name", None)
+    )
+    if attribute not in CARRY_ATTRIBUTES:
+        return 0, 0
+    return engine.load_penalty(), engine.carry_penalty(
+        "skill", attribute=attribute,
+    )
 
 
 def natural_flight_blocked_by_load(engine):
