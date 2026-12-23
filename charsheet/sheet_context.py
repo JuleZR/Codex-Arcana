@@ -5811,11 +5811,13 @@ def _build_skill_rows(
                     is_context_row=True,
                     can_edit_specification=False,
                     display_name=attribute,
+                    skill_table_name=row["display_name"],
                     quickslot_subentry=f"attribute:{attribute}",
                 )
                 context_rows.append(alternate)
                 for entry in _build_display_context_rows(alternate, skill):
                     entry["quickslot_subentry"] += f":attribute:{attribute}"
+                    entry["skill_table_name"] = entry["display_name"]
                     entry["display_name"] += f" ({attribute})"
                     equipment_rows.append(entry)
             context_rows.extend(equipment_rows)
