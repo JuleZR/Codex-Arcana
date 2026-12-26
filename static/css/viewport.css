@@ -34,7 +34,10 @@
     background: #14251e url("/static/img/forestbg.png") center / cover no-repeat fixed !important;
   }
 
-  html:root.charsheet-root,
+  html:root.charsheet-root {
+    background-attachment: scroll;
+  }
+
   html:root:has(> body > .login_scene) {
     background-color: #080f14;
     background-attachment: scroll;
@@ -49,12 +52,18 @@
     background: transparent !important;
   }
 
-  html:root body.charsheet-page::before {
-    min-height: var(--sheet-screen-height, 0px);
+  /* The sheet's scrolling body must not clip the forest at its safe-area border. */
+  html:root.charsheet-root::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    min-height: var(--sheet-screen-height, 100lvh);
+    z-index: -1;
+    pointer-events: none;
+    background: url("/static/img/forestbg.png") center / cover no-repeat;
   }
 
   /* Keep the forest behind the safe-area borders as the content scrolls. */
-  html:root body.charsheet-page::before,
   html:root body:has(> .login_scene)::before {
     content: "";
     position: fixed;
@@ -99,39 +108,21 @@
     height: var(--post-height) !important;
     max-height: var(--post-height) !important;
   }
-}
 
-@media (display-mode: standalone) and (max-width: 900px),
-       (display-mode: standalone) and (pointer: coarse) {
   /* Let the document scroll, as on the dashboard. The dock reserves the bottom inset. */
-  html:root.charsheet-root {
+  html:root.charsheet-standalone {
     height: auto;
+    min-height: var(--sheet-screen-height, 100lvh);
     overflow-x: clip;
-    background-color: #14251e;
   }
 
-  html:root.charsheet-root body.charsheet-page {
+  html:root.charsheet-standalone body.charsheet-page {
     height: auto;
     min-height: 100dvh;
     overflow: clip visible;
     border: 0;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
       0 env(safe-area-inset-left, 0px);
-  }
-
-  html:root.charsheet-root body.charsheet-page::before {
-    content: none;
-  }
-
-  /* Keep the forest outside the sheet's scroll and clipping layers. */
-  html:root.charsheet-root::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    min-height: var(--sheet-screen-height, 100lvh);
-    z-index: -1;
-    pointer-events: none;
-    background: url("/static/img/forestbg.png") center / cover no-repeat;
   }
 }
 

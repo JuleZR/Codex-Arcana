@@ -4,6 +4,7 @@
   const visualViewport = window.visualViewport;
   const standaloneSheet = root.classList?.contains("charsheet-root")
     && (navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
+  if (standaloneSheet) root.classList.add("charsheet-standalone");
   const updateWindowBounds = () => {
     if (!mobile.matches || (visualViewport?.scale || 1) > 1.01) return;
     let screenHeight;

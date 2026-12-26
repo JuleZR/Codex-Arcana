@@ -205,7 +205,7 @@
     scroll-padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
   }
 
-  /* Scroll the end spacing with the document so both ends clear the blur. */
+  /* Keep the first and last content clear of the safe areas. */
   html.dashboard-root body {
     height: auto;
     overflow: clip visible;
@@ -218,7 +218,6 @@
     max-width: 100%;
   }
 
-  html.dashboard-root::before,
   html.dashboard-root::after,
   html.dashboard-root body::before,
   html.dashboard-root body::after {
@@ -230,7 +229,6 @@
     backdrop-filter: blur(10px);
   }
 
-  html.dashboard-root::before { inset: 0 0 auto; height: var(--edge-top); }
   html.dashboard-root::after { inset: auto 0 0; height: var(--edge-bottom); }
   html.dashboard-root body::before { inset: var(--edge-top) auto var(--edge-bottom) 0; width: var(--edge-left); }
   html.dashboard-root body::after { inset: var(--edge-top) 0 var(--edge-bottom) auto; width: var(--edge-right); }
