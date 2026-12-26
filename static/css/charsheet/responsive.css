@@ -1175,19 +1175,14 @@
 .mobile-status-hud {
   display: none;
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  inset: auto 12px max(4px, env(safe-area-inset-bottom, 0px));
   z-index: 50;
-  min-height: 64px;
-  padding: 6px 14px;
-  padding-bottom: env(safe-area-inset-bottom, 0);
-  background:
-    linear-gradient(180deg, rgba(50, 36, 20, 0.97), rgba(36, 26, 14, 0.99));
-  border-top: 1px solid rgba(180, 140, 80, 0.36);
-  box-shadow:
-    0 -3px 16px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(220, 175, 100, 0.1);
+  max-width: 420px;
+  margin-inline: auto;
+  padding: 5px 14px;
+  border-radius: 24px;
+  color: #303735;
+  font: 600 12px/1.2 "Segoe UI", sans-serif;
   align-items: center;
   gap: 10px;
 }
@@ -1199,7 +1194,7 @@
 
   /* Add bottom padding so page content is not hidden behind the HUD */
   .book-spread {
-    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--mobile-status-hud-height, 50px) + 12px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -1236,7 +1231,7 @@
 .mobile-status-hud__icon {
   font-size: 0.88rem;
   line-height: 1;
-  color: rgba(210, 178, 112, 0.88);
+  color: #525655;
   flex-shrink: 0;
   width: 16px;
   text-align: center;
@@ -1256,7 +1251,7 @@
   min-width: 0;
   height: 6px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.44);
+  background: #30373533;
   overflow: hidden;
   position: relative;
   margin-top: 1px;
@@ -1270,10 +1265,6 @@
   transition:
     width 260ms ease,
     clip-path 260ms ease;
-}
-
-.mobile-status-hud__bar-wrap--damage {
-  background: rgba(0, 0, 0, 0.44);
 }
 
 .mobile-status-hud__fill--damage {
@@ -1291,16 +1282,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px;
   min-width: 0;
-  font-family: "Cinzel", Georgia, serif;
+  overflow-wrap: anywhere;
   min-height: 14px;
 }
 
 .mobile-status-hud__meta strong {
   font-size: 0.6rem;
   letter-spacing: 0.03em;
-  color: rgba(238, 214, 170, 0.96);
+  color: inherit;
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -1311,14 +1302,11 @@
 }
 
 .mobile-status-hud__meta.is-disabled strong {
-  color: rgba(176, 164, 140, 0.72);
+  color: #525655;
 }
 
 .mobile-status-hud__val {
-  font-family: "Cinzel", Georgia, serif;
-  font-size: 0.7rem;
-  letter-spacing: 0.03em;
-  color: rgba(228, 200, 148, 0.92);
+  color: inherit;
   flex-shrink: 0;
   min-width: 38px;
   text-align: right;
@@ -1328,7 +1316,7 @@
 .mobile-status-hud__sep {
   width: 1px;
   align-self: stretch;
-  background: rgba(180, 140, 78, 0.26);
+  background: #52565533;
   flex-shrink: 0;
 }
 

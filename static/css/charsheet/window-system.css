@@ -90,6 +90,16 @@ body.sheet-feedback--error::after {
   position: fixed;
 }
 
+/* Keep the page forest outside the translucent window panels. */
+body.charsheet-page .sheet-window.payday-window:is(
+  #learnWindow, #learnChoiceWindow, #shopWindow, #runeRetrofitWindow, .character-info-window
+) {
+  background-color: #f1e5d1;
+  background-repeat: no-repeat;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .sheet-window.payday-window::before {
   content: "";
   position: absolute;

@@ -2139,7 +2139,7 @@ html[data-left-tools-open="1"] .left-tools {
 
 @media (max-width: 900px) {
   .charsheet-page #charsheetApp {
-    padding-bottom: 78px;
+    padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
   }
 
   .charsheet-page:has(#leftTools) #charsheetApp > .book-spread {
@@ -2153,7 +2153,7 @@ html[data-left-tools-open="1"] .left-tools {
   #leftTools {
     position: fixed;
     inset: auto max(12px, env(safe-area-inset-right, 0px))
-      calc(10px + env(safe-area-inset-bottom, 0px) + var(--left-tools-keyboard-offset, 0px))
+      max(4px, env(safe-area-inset-bottom, 0px), var(--left-tools-keyboard-offset, 0px))
       max(12px, env(safe-area-inset-left, 0px));
     width: auto;
     max-width: 420px;
@@ -2180,11 +2180,34 @@ html[data-left-tools-open="1"] .left-tools {
     max-height: none;
     padding: 5px;
     overflow: visible;
-    border: 1px solid rgba(255, 255, 255, 0.75);
     border-radius: inherit;
+  }
+
+  #mobileStatusHud,
+  #leftTools :is(.left-tools__inner, .left-tools__group--resource, .left-tools__panel--notice) {
+    border: 1px solid rgba(255, 255, 255, 0.75);
     background: rgba(241, 243, 242, 0.88);
     box-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px #ffffff66,
       0 8px 30px #10201933;
+  }
+
+  /* Keep the dock blur off the submenu ancestor so each can blur the sheet. */
+  #leftTools::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  #leftTools .left-tools__inner {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  #leftTools::before,
+  #mobileStatusHud,
+  #leftTools :is(.left-tools__group--resource, .left-tools__panel--notice) {
     -webkit-backdrop-filter: blur(24px) saturate(180%);
     backdrop-filter: blur(24px) saturate(180%);
   }
@@ -2216,9 +2239,16 @@ html[data-left-tools-open="1"] .left-tools {
   }
 
   #leftTools .left-tools__icon_btn:is([aria-expanded="true"], :active) {
-    color: var(--ink, #503524);
-    background: #c5a16a33;
-    box-shadow: inset 0 1px 2px #73462d14;
+    color: #00377f;
+    background: linear-gradient(155deg, #ffffff80, #eff7ff40 48%, #ffffff59);
+    -webkit-backdrop-filter: blur(12px) brightness(1.26) saturate(150%);
+    backdrop-filter: blur(12px) brightness(1.26) saturate(150%);
+    box-shadow: inset 0 1px 1px #ffffffbf, inset 0 -1px 1px #ffffff59,
+      0 1px 4px #10253d24;
+  }
+
+  #leftTools .left-tools__icon_btn[aria-expanded="true"] .left-tools__icon_label {
+    font-weight: 700;
   }
 
   #leftTools :is(.left-tools__icon_frame, .left-tools__icon_symbol) {
@@ -2246,7 +2276,7 @@ html[data-left-tools-open="1"] .left-tools {
 
   #leftTools .left-tools__panel--resources {
     position: absolute;
-    inset: auto 0 calc(100% + 12px);
+    inset: auto 0 calc(100% + var(--status-space, 0px) + 8px);
     padding: 0;
     border: 0;
     background: transparent;
@@ -2260,12 +2290,9 @@ html[data-left-tools-open="1"] .left-tools {
     min-width: 0;
     margin: 0;
     padding: 14px;
-    border: 1px solid #ffffffb3;
     border-radius: 24px;
-    background: rgba(241, 243, 242, 0.94);
-    box-shadow: inset 0 1px #fff, 0 8px 30px #10201933;
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    backdrop-filter: blur(24px) saturate(180%);
+    max-height: calc(100dvh - var(--left-tools-keyboard-offset, 0px) - var(--status-space, 0px) - 80px - env(safe-area-inset-top, 0px));
+    overflow-y: auto;
   }
 
   #leftTools .left-tools__group--resource.is-resource-open {
@@ -2323,20 +2350,24 @@ html[data-left-tools-open="1"] .left-tools {
     border: 1px solid #ffffff99;
     border-radius: 50%;
     color: #fff;
-    background: #73462d;
+    background: #525655;
     box-shadow: inset 0 1px #ffffff66;
   }
 
   #leftTools .left-tools__panel--notice {
     position: absolute;
     right: 8px;
-    bottom: calc(100% + 12px);
+    bottom: calc(100% + var(--status-space, 0px) + 8px);
+    padding: 0;
+    border-radius: 22px;
     width: auto;
   }
 
   #leftTools .left-tools__notice_trigger {
     min-height: 44px;
     border-radius: 22px;
+    background: transparent;
+    color: #303735;
   }
 
   #leftTools:has(.is-resource-open) .left-tools__panel--notice {
@@ -2349,7 +2380,8 @@ html[data-left-tools-open="1"] .left-tools {
   }
 
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    #leftTools :is(.left-tools__inner, .left-tools__group--resource) {
+    #mobileStatusHud,
+    #leftTools :is(.left-tools__inner, .left-tools__group--resource, .left-tools__panel--notice) {
       background: linear-gradient(160deg, #ffffff9e, #e8ebe870);
     }
   }
@@ -2364,14 +2396,26 @@ html[data-left-tools-open="1"] .left-tools {
 
 @media (max-width: 700px) {
   .charsheet-page:has(#leftTools) #charsheetApp {
-    padding-bottom: calc(var(--mobile-status-hud-height, 64px) + 78px - env(safe-area-inset-bottom, 0px));
-  }
-
-  #mobileStatusHud {
-    bottom: 0;
+    padding-bottom: calc(var(--mobile-status-hud-height, 50px) + 82px + env(safe-area-inset-bottom, 0px));
   }
 
   #leftTools {
-    bottom: calc(var(--mobile-status-hud-height, 64px) + 10px + var(--left-tools-keyboard-offset, 0px));
+    --status-space: calc(var(--mobile-status-hud-height, 50px) + 4px);
+  }
+
+  #leftTools #mobileStatusHud {
+    position: absolute;
+    inset: auto 0 calc(100% + 4px);
+  }
+}
+
+@media (max-width: 900px) and (display-mode: standalone) {
+  #leftTools {
+    bottom: var(--left-tools-keyboard-offset, 0px);
+    border-radius: 29px 29px 0 0;
+  }
+
+  #leftTools .left-tools__inner {
+    padding-bottom: max(5px, env(safe-area-inset-bottom, 0px) - var(--left-tools-keyboard-offset, 0px));
   }
 }

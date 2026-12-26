@@ -62,11 +62,15 @@ export function initMobileHud() {
     if (["inf", "∞"].includes(meter.dataset.arcaneMax)) {
       if (arcaneCurEl) arcaneCurEl.textContent = "∞";
       if (arcaneMaxEl) arcaneMaxEl.textContent = "∞";
-      if (arcaneFill) arcaneFill.style.width = "100%";
+      setPct(arcaneFill, 1, 1);
       return;
     }
-    const cur = readInt(meter.dataset.arcaneCurrent, 0);
-    const max = readInt(meter.dataset.arcaneMax, 1);
+    let cur = readInt(meter.dataset.arcaneCurrent, 0);
+    let max = readInt(meter.dataset.arcaneMax, 1);
+    for (const pool of meter.parentElement.querySelectorAll("[data-arcane-pool] [role='meter']")) {
+      cur += readInt(pool.getAttribute("aria-valuenow"));
+      max += readInt(pool.getAttribute("aria-valuemax"));
+    }
     if (arcaneCurEl) arcaneCurEl.textContent = cur;
     if (arcaneMaxEl) arcaneMaxEl.textContent = max;
     setPct(arcaneFill, cur, max);
@@ -90,8 +94,6 @@ export function initMobileHud() {
   window.addEventListener("resize", syncDockHeight);
 
   const gauge = document.querySelector(".damage_gauge");
-  const meter = document.querySelector(".arcane_meter");
-
   if (gauge) {
     new MutationObserver(syncDamage).observe(gauge, {
       attributes: true,
@@ -99,12 +101,21 @@ export function initMobileHud() {
     });
   }
 
-  if (meter) {
-    new MutationObserver(syncArcane).observe(meter, {
-      attributes: true,
-      attributeFilter: ["data-arcane-current", "data-arcane-max"],
-    });
+  const arcaneObserver = new MutationObserver(syncArcane);
+  function observeArcane() {
+    arcaneObserver.disconnect();
+    const container = document.querySelector(".arcane_meter")?.parentElement;
+    if (container) {
+      arcaneObserver.observe(container, {
+        subtree: true,
+        attributeFilter: ["data-arcane-current", "data-arcane-max", "aria-valuenow", "aria-valuemax"],
+      });
+    }
   }
 
-  document.addEventListener("charsheet:partials-applied", syncAll);
+  observeArcane();
+  document.addEventListener("charsheet:partials-applied", () => {
+    observeArcane();
+    syncAll();
+  });
 }

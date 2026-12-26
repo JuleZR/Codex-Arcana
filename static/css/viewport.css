@@ -89,3 +89,9 @@
     overflow-y: auto;
   }
 }
+
+/* Embedded documents share the outer page's forest. */
+html:root:has(> body:is(.transfer-center-page--embedded, .staff-items-embedded)),
+html:root body:is(.transfer-center-page--embedded, .staff-items-embedded) {
+  background: #f1e5d1 !important;
+}

@@ -8,11 +8,11 @@
 @import url("./charsheet/commerce.css?v=20261121-attack-remove");
 @import url("./charsheet/_card.css?v=20261122-power-normal");
 @import url("./charsheet/card-hand.css?v=20261122-creation-parchment");
-@import url("./charsheet/responsive.css?v=20261216-viewport");
+@import url("./charsheet/responsive.css?v=20261226-mobile-glass");
 @import url("./charsheet/parchment.css?v=20260801b");
-@import url("./charsheet/quick-access.css?v=20261216-viewport");
+@import url("./charsheet/quick-access.css?v=20261226-selection-glass");
 @import url("./charsheet/battle-calculator.css");
-@import url("./charsheet/window-system.css?v=20261030-lineage-title");
+@import url("./charsheet/window-system.css?v=20261226-window-paper");
 @import url("./charsheet/shop.css?v=20261017-subcategory-hierarchy");
 @import url("./charsheet/learning.css?v=20261221-spell-filters");
 @import url("./charsheet/choices.css?v=20261014-open-choices-only");
