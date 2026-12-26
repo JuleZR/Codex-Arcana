@@ -2411,11 +2411,7 @@ html[data-left-tools-open="1"] .left-tools {
 
 @media (max-width: 900px) and (display-mode: standalone) {
   #leftTools {
-    bottom: var(--left-tools-keyboard-offset, 0px);
-    border-radius: 29px 29px 0 0;
-  }
-
-  #leftTools .left-tools__inner {
-    padding-bottom: max(5px, env(safe-area-inset-bottom, 0px) - var(--left-tools-keyboard-offset, 0px));
+    /* The dock already has 5px below the buttons. Keep the rest outside the glass. */
+    bottom: max(var(--left-tools-keyboard-offset, 0px), env(safe-area-inset-bottom, 0px) - 5px);
   }
 }

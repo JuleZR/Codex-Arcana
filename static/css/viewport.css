@@ -90,6 +90,12 @@
   }
 }
 
+@media (display-mode: standalone) and (pointer: coarse) {
+  html:root body.charsheet-page::before {
+    bottom: calc(0px - env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Embedded documents share the outer page's forest. */
 html:root:has(> body:is(.transfer-center-page--embedded, .staff-items-embedded)),
 html:root body:is(.transfer-center-page--embedded, .staff-items-embedded) {
