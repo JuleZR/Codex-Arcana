@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Codex Arcana",
+  "short_name": "Codex Arcana",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#14251e",
+  "theme_color": "#14251e",
+  "icons": [
+    {
+      "src": "img/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
