@@ -4,6 +4,20 @@
 
   const register = document.querySelector(".dashboard_register");
   if (!register) return;
+
+  const board = register.querySelector(".dashboard_botenbrett");
+  const toolbar = register.querySelector(".dashboard_register_toolbar");
+  const mainPanel = register.querySelector(".dashboard_panel--main");
+  if (board && toolbar && mainPanel) {
+    const mobile = window.matchMedia("(max-width: 840px)");
+    function placeBoard() {
+      const anchor = mobile.matches ? toolbar : mainPanel;
+      if (board.nextElementSibling !== anchor) anchor.before(board);
+    }
+    placeBoard();
+    mobile.addEventListener("change", placeBoard);
+  }
+
   let filter = "all";
   const normalize = value => String(value || "").toLocaleLowerCase("de");
 

@@ -194,6 +194,48 @@
   /* Match the existing short-workspace fallback while reserving board space. */
   .dashboard_register .dashboard_layout { grid-template-rows: auto minmax(260px, 1fr); }
 }
+@media (max-width: 900px), (pointer: coarse) {
+  html.dashboard-root {
+    --edge-top: env(safe-area-inset-top, 0px);
+    --edge-right: env(safe-area-inset-right, 0px);
+    --edge-bottom: env(safe-area-inset-bottom, 0px);
+    --edge-left: env(safe-area-inset-left, 0px);
+    height: auto;
+    background-color: #080f14;
+    scroll-padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  }
+
+  /* Scroll the end spacing with the document so both ends clear the blur. */
+  html.dashboard-root body {
+    height: auto;
+    overflow: clip visible;
+    border: 0;
+    padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+    background: transparent !important;
+  }
+
+  html.dashboard-root .dashboard_page {
+    max-width: 100%;
+  }
+
+  html.dashboard-root::before,
+  html.dashboard-root::after,
+  html.dashboard-root body::before,
+  html.dashboard-root body::after {
+    content: "";
+    position: fixed;
+    pointer-events: none;
+    z-index: 2147483647;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  html.dashboard-root::before { inset: 0 0 auto; height: var(--edge-top); }
+  html.dashboard-root::after { inset: auto 0 0; height: var(--edge-bottom); }
+  html.dashboard-root body::before { inset: var(--edge-top) auto var(--edge-bottom) 0; width: var(--edge-left); }
+  html.dashboard-root body::after { inset: var(--edge-top) 0 var(--edge-bottom) auto; width: var(--edge-right); }
+}
+
 @media (max-width: 840px) {
   .dashboard_register .dashboard_register_race,
   .dashboard_register .dashboard_register_uninjured,
@@ -210,7 +252,23 @@
   .dashboard_register .dashboard_panel--main { grid-column: 1; grid-row: 2; }
   .dashboard_register .dashboard_botenbrett { grid-column: 1; grid-row: 3; border-right: 0; }
   .dashboard_register .dashboard_announcements { flex: none; }
-  .dashboard_register .dashboard_announcements_scroll { position: static; max-height: none; overflow: visible; }
+  .dashboard_register .dashboard_announcements_scroll {
+    position: static;
+    display: flex;
+    gap: 10px;
+    max-height: none;
+    padding-right: 0;
+    overflow: auto;
+    overscroll-behavior: contain auto;
+    scroll-snap-type: x proximity;
+  }
+  .dashboard_register .dashboard_announcements_scroll > .announcement {
+    flex: 0 0 min(90%, 360px);
+    min-width: 0;
+    margin-bottom: 0;
+    scroll-snap-align: start;
+  }
+  .dashboard_register .dashboard_announcements_scroll > .announcement:only-child { flex-basis: 100%; }
   .dashboard_register .dashboard_main_stack { flex: none; }
   .dashboard_register .dashboard_panel_header { padding: 14px; gap: 10px; }
   .dashboard_register .dashboard_register_toolbar { padding: 10px 12px; }

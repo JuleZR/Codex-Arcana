@@ -34,8 +34,29 @@
     background: #14251e url("/static/img/forestbg.png") center / cover no-repeat fixed !important;
   }
 
+  html:root:has(> body.charsheet-page, > body > .login_scene) {
+    background-color: #080f14;
+    background-attachment: scroll;
+  }
+
   html:root body:has(> .login_scene) {
     min-height: 100dvh;
+  }
+
+  html:root body.charsheet-page,
+  html:root body:has(> .login_scene) {
+    background: transparent !important;
+  }
+
+  /* Keep the forest behind the safe-area borders as the content scrolls. */
+  html:root body.charsheet-page::before,
+  html:root body:has(> .login_scene)::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: url("/static/img/forestbg.png") center / cover no-repeat;
   }
 
   html:root body:has(> .login_scene) > .firefly-layer {

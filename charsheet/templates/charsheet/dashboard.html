@@ -1,9 +1,9 @@
 {% load static dashboard_announcements %}
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" class="dashboard-root">
   <head>
     <meta charset="UTF-8">
-    {% include "charsheet/partials/_viewport.html" %}
+    {% include "charsheet/partials/_viewport.html" with omit_theme_color=True %}
     <link rel="icon" type="image/x-icon" href="{% static 'img/favicon.ico' %}">
     <title>Dashboard | {{ request.user.get_username }}</title>
     <link rel="stylesheet" href="{% static 'css/charsheet.css' %}?v=20261001i">
@@ -16,8 +16,8 @@
     <script type="module" src="{% static 'js/dashboard_announcements.js' %}?v=11"></script>
     <link rel="stylesheet" href="{% static 'css/dashboard/glass-buttons.css' %}?v=16">
     <link rel="stylesheet" href="{% static 'css/dashboard/glass-table.css' %}?v=8">
-    <link rel="stylesheet" href="{% static 'css/dashboard/refit.css' %}?v=20261026-version-position">
-    <script defer src="{% static 'js/dashboard_register.js' %}?v=20261016a"></script>
+    <link rel="stylesheet" href="{% static 'css/dashboard/refit.css' %}?v=20261226-mobile-botenbrett">
+    <script defer src="{% static 'js/dashboard_register.js' %}?v=20261226-board-position"></script>
     {% if request.user.is_staff %}
       <link rel="stylesheet" href="{% static 'css/dashboard/staff-items.css' %}?v=20261108-integrated-catalog">
       <script type="module" src="{% static 'js/dashboard_items.js' %}?v=20261108-integrated-catalog"></script>
