@@ -92,24 +92,53 @@
   max-height: calc(100dvh - 40px);
   overflow: auto;
   box-sizing: border-box;
-  padding: 18px;
-  border: 1px solid #8d775a;
-  border-radius: 8px;
-  color: #493b2a;
-  background: #f7edd7 url('/static/img/pergamentbg.jpg') center / cover;
+  padding: 0;
+  border: 1px solid var(--register-brass);
+  border-radius: 0;
+  color: var(--register-ink);
+  background: linear-gradient(140deg, #f9efdd, #e9d5b7);
+  box-shadow: 0 18px 45px #140c0866, 0 0 0 3px #614837eb;
 }
-.announcement_editor::backdrop { background: rgb(0 0 0 / 35%); }
-.announcement_editor form, .announcement_editor label { display: grid; gap: 8px; }
-.announcement_editor form { gap: 12px; }
-.announcement_editor h2 { margin: 0; font-size: 1.3rem; }
+.announcement_editor::backdrop { background: #21171180; backdrop-filter: blur(4px); }
+.announcement_editor form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 18px 18px;
+}
+.announcement_editor .announcement_header {
+  margin: 0 -18px 4px;
+  padding: 10px 18px;
+  border-bottom: 2px solid var(--register-brass);
+  color: #f7e9ce;
+  background: linear-gradient(115deg, #3c2a23, #624737 55%, #34271f);
+}
+.announcement_editor h2 { margin: 0; color: inherit; font: 700 1.65rem/1.1 "Cormorant Garamond", Georgia, serif; }
+.announcement_editor .announcement_icon { display: grid; place-items: center; min-width: 32px; min-height: 32px; }
+.announcement_editor .announcement_icon:hover { background: #fff0d21a; }
+.announcement_editor label { display: grid; gap: 5px; font-weight: 600; }
 .announcement_editor textarea, .announcement_editor select, .announcement_editor input {
   width: 100%;
+  min-width: 0;
+  min-height: 36px;
   box-sizing: border-box;
   font: inherit;
-  padding: 6px;
+  font-weight: 400;
+  padding: 7px 10px;
+  border: 1px solid #b69872;
+  border-radius: 3px;
+  background: #fffbf3;
+  color: var(--register-ink);
 }
 .announcement_editor textarea { resize: vertical; }
-.announcement_hint { font-size: 0.8rem; margin: 0; }
+.announcement_hint { font-size: 0.8rem; margin: -6px 0 0; color: #70543e; }
+.dashboard_register.dashboard_page .announcement_editor .dashboard_button {
+  min-height: 38px;
+  border-color: #a67e50;
+  background: linear-gradient(#efd5a5, #c5a16a);
+  color: #3f2c1f;
+  font-weight: 600;
+}
 .announcement_live { max-height: 220px; overflow: auto; min-height: 36px; margin: 6px 0 0; }
 
 .announcement_reader {
