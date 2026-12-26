@@ -91,8 +91,21 @@
 }
 
 @media (display-mode: standalone) and (pointer: coarse) {
+  /* Paint the canvas itself, outside the scrolling sheet. The 3:2 forest
+     must cover the width and extend through the home indicator area. */
+  html:root:has(> body.charsheet-page) {
+    min-height: -webkit-fill-available;
+    background-color: #14251e;
+    background-position: center top;
+    background-size: auto max(66.67vw, 100lvh + env(safe-area-inset-bottom, 0px));
+  }
+
+  html:root body.charsheet-page {
+    border-bottom-width: 0;
+  }
+
   html:root body.charsheet-page::before {
-    bottom: calc(0px - env(safe-area-inset-bottom, 0px));
+    content: none;
   }
 }
 
