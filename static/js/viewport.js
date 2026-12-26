@@ -2,16 +2,34 @@
   const root = document.documentElement;
   const mobile = window.matchMedia("(max-width: 900px), (pointer: coarse)");
   const visualViewport = window.visualViewport;
+  const standaloneSheet = root.classList?.contains("charsheet-root")
+    && (navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
   const updateWindowBounds = () => {
     if (!mobile.matches || (visualViewport?.scale || 1) > 1.01) return;
+    let screenHeight;
+    if (standaloneSheet && window.screen?.width && window.screen.height) {
+      // iOS can report a shorter viewport than the screen when the sheet is scaled down.
+      const { width, height } = window.screen;
+      const ratio = Math.max(width, height) / Math.min(width, height);
+      const portrait = window.matchMedia("(orientation: portrait)").matches;
+      const sheetWidth = visualViewport?.width || window.innerWidth;
+      screenHeight = Math.ceil(sheetWidth * (portrait ? ratio : 1 / ratio));
+      root.style.setProperty("--sheet-screen-height", `${screenHeight}px`);
+    }
     const style = window.getComputedStyle(root);
     const inset = (side) => Number.parseFloat(style[`scrollPadding${side}`]) || 0;
     const left = (visualViewport?.offsetLeft || 0) + inset("Left") + 8;
     const top = (visualViewport?.offsetTop || 0) + inset("Top") + 8;
     const width = Math.max(0, (visualViewport?.width || window.innerWidth)
       - inset("Left") - inset("Right") - 16);
-    const height = Math.max(0, (visualViewport?.height || window.innerHeight)
-      - inset("Top") - inset("Bottom") - 16);
+    const viewportHeight = visualViewport?.height || window.innerHeight;
+    const height = Math.max(0, viewportHeight - inset("Top") - inset("Bottom") - 16);
+    if (screenHeight) {
+      // Extend only past a missing safe-area strip, never behind the keyboard.
+      const gap = screenHeight - viewportHeight;
+      const extra = !visualViewport?.offsetTop && gap > 0 && gap <= inset("Top") + inset("Bottom") ? gap : 0;
+      root.style.setProperty("--post-window-height", `${height + extra}px`);
+    }
     for (const [key, value] of Object.entries({ left, top, width, height })) {
       root.style.setProperty(`--app-window-${key}`, `${value}px`);
     }
