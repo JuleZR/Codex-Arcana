@@ -25,6 +25,7 @@ from charsheet.models import (
     CharacterAttribute,
     CharacterTraitChoice,
     CharacterCreationDraft,
+    CharacterDivineEntity,
     CharacterItem,
     CharacterStartingItemGrant,
     CharacterLanguage,
@@ -53,12 +54,14 @@ from charsheet.models import (
     VampireTraitSemanticEffect,
     WeaponType,
 )
+from charsheet.religion_rules import divine_entities_for_school
 from charsheet.lesson_rules import (
     LessonRequirementContext,
     lesson_queryset,
     missing_requirement_labels,
 )
 from charsheet.constants import (
+    ATTR_INT,
     ATTR_ST,
     VAMPIRE_STRENGTH_OVER_RACE_MAXIMUM,
     VAMPIRE_ANCHOR_TRAIT_SLUG,
@@ -784,13 +787,46 @@ class CharacterCreationEngine:
         base = 0 if mother else level
         return base + (1 if write else 0)
 
+    @property
+    def int_languages_enabled(self) -> bool:
+        owner = getattr(self.draft, "owner", None)
+        settings = getattr(owner, "settings", None)
+        return bool(getattr(settings, "int_bonus_languages_enabled", False))
+
+    def int_language_slots(self, *, phase_four=False) -> int:
+        if not self.int_languages_enabled:
+            return 0
+        intelligence = self.phase_1_attributes().get(ATTR_INT, 0)
+        if phase_four:
+            intelligence += self.phase_4_attribute_adds().get(ATTR_INT, 0)
+        return max(0, intelligence - 5)
+
+    def bonus_languages(self, *, phase_four=False) -> set[str]:
+        """Apply remaining slots to new fluent languages in the final phase."""
+        slots = self.int_language_slots(phase_four=phase_four)
+        if not slots:
+            return set()
+        base = self.phase_2_languages()
+        if phase_four:
+            slots -= len(self.bonus_languages())
+            candidates = [
+                slug for slug, add in self.phase_4_language_adds().items()
+                if add >= 3 and not base.get(slug, {}).get("level")
+            ]
+        else:
+            candidates = [
+                slug for slug, data in base.items()
+                if data["level"] >= 3 and not data["mother"]
+            ]
+        return set(sorted(candidates)[:slots])
+
     def sum_phase_2_language_cost(self) -> int:
         total = 0
         for lang in self.phase_2_languages().values():
             total += self.calc_language_cost(
                 lang["level"], lang["write"], lang["mother"]
             )
-        return total
+        return total - 3 * len(self.bonus_languages())
 
     def validate_phase_2(self) -> bool:
         seen_skill_specs: set[tuple[str, str]] = set()
@@ -1069,9 +1105,6 @@ class CharacterCreationEngine:
     def calculate_phase_4_budget(self) -> int:
         return self.race.phase_4_points + self.sum_phase_3_disadvantage_cost()
 
-    def calculate_phase_4_advantages_budget(self) -> int:
-        return self.sum_phase_3_disadvantage_cost()
-
     def calculate_phase_4_rest_budget(self) -> int:
         return (
             self.calculate_phase_4_budget()
@@ -1221,11 +1254,41 @@ class CharacterCreationEngine:
             total += self.calc_language_cost(
                 end, write, mother
             ) - self.calc_language_cost(start, base_write, mother)
-        return total
+        return total - 3 * len(self.bonus_languages(phase_four=True))
 
     def phase_4_schools(self) -> dict[str, int]:
         schools = self.get_phase("phase_4").get("schools", {}) or {}
         return {str(k): max(0, self._to_int(v, 0)) for k, v in schools.items()}
+
+    @cached_property
+    def kami_choices(self):
+        schools = School.objects.filter(
+            allowed_divine_entity_types__slug="kami",
+        )
+        return {
+            school_id: list(
+                divine_entities_for_school(school_id)
+                .filter(entity_type__slug="kami")
+                .prefetch_related("aspects__aspect")
+            )
+            for school_id in schools.values_list("pk", flat=True)
+        }
+
+    def phase_4_kami(self):
+        selected = self._to_int(self.get_phase("phase_4").get("kami_id"), 0)
+        levels = self.phase_4_schools()
+        for school_id, choices in self.kami_choices.items():
+            if levels.get(str(school_id), 0) > 0:
+                return next((e for e in choices if e.pk == selected), None)
+        return None
+
+    def phase_4_kami_valid(self):
+        levels = self.phase_4_schools()
+        if not any(levels.values()):
+            return True
+        return not any(
+            levels.get(str(key), 0) > 0 for key in self.kami_choices
+        ) or self.phase_4_kami() is not None
 
     def phase_4_lessons(self) -> set[int]:
         """Return normalized lesson ids selected during phase 4."""
@@ -1594,10 +1657,7 @@ class CharacterCreationEngine:
             ):
                 return False
 
-        if (
-            self.sum_phase_4_advantages_cost()
-            > self.calculate_phase_4_advantages_budget()
-        ):
+        if not self.phase_4_kami_valid():
             return False
         validator = self._build_trait_validator(Trait.TraitType.ADV)
         if validator.validate(self.phase_4_advantages()):
@@ -1891,6 +1951,13 @@ class CharacterCreationEngine:
             pk=self._to_int(meta.get("country_of_origin"), 0)
         ).first()
 
+        available_ep = 0
+        if not self.draft.is_npc:
+            remaining_cp = (
+                self.calculate_phase_4_budget() - self.sum_phase_4_total_cost()
+            )
+            available_ep = self.starting_experience() + remaining_cp
+
         with transaction.atomic():
             character = Character.objects.create(
                 owner=self.draft.owner,
@@ -1899,9 +1966,7 @@ class CharacterCreationEngine:
                 gender=gender,
                 country_of_origin=country_of_origin,
                 is_npc=self.draft.is_npc,
-                current_experience=(
-                    0 if self.draft.is_npc else self.starting_experience()
-                ),
+                current_experience=available_ep,
             )
 
             limits = self.attribute_min_max_limits()
@@ -1958,6 +2023,9 @@ class CharacterCreationEngine:
                         specification=specification or "*",
                     )
 
+            bonus_languages = self.bonus_languages() | self.bonus_languages(
+                phase_four=True,
+            )
             lang_adds = self.phase_4_language_adds()
             lang_write_adds = self.phase_4_language_write_adds()
             base_languages = self.phase_2_languages()
@@ -1978,6 +2046,12 @@ class CharacterCreationEngine:
                 if levels < 1:
                     continue
                 base_write = data.get("write", False)
+                if slug in bonus_languages:
+                    character.int_bonus_languages.add(language)
+                    if levels == 3:
+                        levels = 0
+                        if not (base_write or lang_write_adds.get(slug)):
+                            continue
                 CharacterLanguage.objects.create(
                     owner=character,
                     language=language,
@@ -2172,6 +2246,14 @@ class CharacterCreationEngine:
                     CharacterSchool.objects.create(
                         character=character, school=school, level=level
                     )
+
+            kami = self.phase_4_kami()
+            if kami is not None:
+                CharacterDivineEntity.objects.update_or_create(
+                    character=character, defaults={"entity": kami},
+                )
+                character.religion = kami.name
+                character.save(update_fields=["religion"])
 
             selected_lesson_ids = self.phase_4_lessons()
             selected_lessons = list(

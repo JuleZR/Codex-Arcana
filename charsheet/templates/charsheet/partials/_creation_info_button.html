@@ -1,1 +1,15 @@
+{% if category == "Schule" %}
+<button type="button" class="school_info_btn tooltip_target"
+        aria-label="Details zu {{ row.name }}"
+        data-tooltip-side="left" data-tooltip-mode="card"
+        data-tooltip-inline="off" data-tooltip-card-variant="technique"
+        data-tooltip-title="{{ row.name }}" data-tooltip-subtitle="{{ category }}"
+        data-tooltip-image="{{ row.symbol_image_url }}" data-tooltip-image-layout="header"
+        data-tooltip-accent="#b98f56"
+        {% if row.spell_attribute_chart %}
+          data-tooltip-spell-attribute-chart="{{ row.spell_attribute_chart }}"
+        {% endif %}
+        data-tooltip="{{ row.description|default:'Keine Beschreibung hinterlegt.' }}">i</button>
+{% else %}
 <button type="button" class="school_info_btn tooltip_target" aria-label="Details zu {{ row.name }}" data-tooltip-mode="skill-card" data-tooltip-inline="off" data-tooltip-card-variant="skill" data-tooltip-title="{{ row.name }}" data-tooltip-subtitle="{{ category }}" data-tooltip-card-key="creation:{{ category|slugify }}:{% if row.slug %}{{ row.slug }}{% elif row.id %}{{ row.id }}{% else %}{{ row.name|slugify }}{% endif %}" data-tooltip="{{ row.description|default:'Keine Beschreibung hinterlegt.' }}{% if row.requirements_display %}&#10;&#10;Voraussetzungen: {{ row.requirements_display }}{% endif %}{% if row.costs_display %}&#10;&#10;Anwendung: {{ row.costs_display }}{% endif %}">i</button>
+{% endif %}

@@ -1,10 +1,17 @@
 (() => {
-  const selector = 'select[data-learn-entity-choice], select[name^="adv_choice_"], select[name^="dis_choice_"]';
+  const selector = 'select[data-learn-entity-choice], select[data-kami-choice], select[name^="adv_choice_"], select[name^="dis_choice_"]';
   const enhanced = new WeakSet();
   let nextId = 0;
 
   function renderOptionLabel(target, option) {
     const text = option?.textContent.trim() || 'Bitte wählen';
+    const kami = option?.dataset.name;
+    if (kami && option.closest('select[data-kami-choice]')) {
+      const name = document.createElement('strong');
+      name.textContent = kami;
+      target.replaceChildren(name, document.createTextNode(text.slice(kami.length)));
+      return text;
+    }
     const organization = /^(organization|custom):/.test(option?.value || '');
     const marker = organization ? /^([KMG])\s+/.exec(text) : null;
     if (!marker) {

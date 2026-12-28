@@ -16,7 +16,6 @@ from . import character_carry
 from charsheet.sheet_loading import sheet_input
 from charsheet.constants import (
     ARTIFACT_RANK,
-    ATTR_INT,
     ATTR_SPEC,
     CHARACTER_SIZE_CLASS,
     GK_AVERAGE,
@@ -256,26 +255,15 @@ class CharacterEngine:
             )
         return entries
 
-    def natural_intelligence_bonus(self) -> int:
-        """Use only purchased INT, excluding all modifier sources."""
-        return max(0, int(self._attributes_map.get(ATTR_INT, 0)) - 5)
-
-    def free_language_slots(self) -> int:
-        """Return the optional GRW 1 allowance from purchased INT."""
-        settings = getattr(self.character.owner, "settings", None)
-        if not getattr(settings, "int_bonus_languages_enabled", False):
-            return 0
-        return self.natural_intelligence_bonus()
-
     @cached_property
     def _free_languages(self) -> dict:
-        """Resolve chosen languages within the current GRW 1 allowance."""
-        slots = self.free_language_slots()
-        if not slots:
+        """Keep the saved language choices independent of later INT changes."""
+        settings = getattr(self.character.owner, "settings", None)
+        if not getattr(settings, "int_bonus_languages_enabled", False):
             return {}
         return {
             language.slug: language
-            for language in self.character.int_bonus_languages.order_by("pk")[:slots]
+            for language in self.character.int_bonus_languages.all()
         }
 
     def free_language_level(self, language_slug: str) -> int:

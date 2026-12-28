@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import OrderedDict, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR
 import json
 import math
@@ -1229,36 +1229,86 @@ def _append_spell_attribute_chart(description: str, chart_line: str) -> str:
     return f"{description}\n\n{chart_block}" if description else chart_block
 
 
-def _spell_attribute_chart_maps() -> tuple[dict[int, str], dict[int, str]]:
-    school_counts: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    aspect_counts: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+def _catalog_school_aspects(schools, all_aspect_ids):
+    """Resolve available aspects for each school in the selection catalog."""
+    entities = list(
+        DivineEntity.objects.only(
+            "school_id", "entity_type_id", "aspect_selection_mode",
+        ).prefetch_related("aspects")
+    )
+    for school in schools:
+        sources = divine_entities_for_school(
+            school.pk, catalog=(school, entities),
+        )
+        sources.extend(school.druid_cults.all())
+        sources.extend(school.shaman_patrons.all())
+        for source in sources:
+            if (
+                source.aspect_selection_mode
+                == DivineEntity.AspectSelectionMode.FREE
+            ):
+                for aspect_id in all_aspect_ids:
+                    yield school.pk, aspect_id
+                break
+            for link in source.aspects.all():
+                aspect_id = (
+                    link.pk if isinstance(link, Aspect) else link.aspect_id
+                )
+                if aspect_id:
+                    yield school.pk, aspect_id
 
-    for spell in Spell.objects.select_related("spell_attribute").exclude(spell_attribute__isnull=True):
-        code = str(spell.spell_attribute.short_name or spell.spell_attribute.name or "").strip()
+
+def _spell_attribute_chart_maps(
+    *, catalog_schools=None, entities=(),
+) -> tuple[dict[int, str], dict[int, str], dict[int, str]]:
+    school_counts = defaultdict(lambda: defaultdict(int))
+    aspect_counts = defaultdict(lambda: defaultdict(int))
+
+    spells = Spell.objects.exclude(spell_attribute__isnull=True).values_list(
+        "school_id", "aspect_id", "spell_attribute__short_name",
+        "spell_attribute__name",
+    )
+    for school_id, aspect_id, short_name, name in spells:
+        code = str(short_name or name or "").strip()
         if not code:
             continue
-        if spell.school_id:
-            school_counts[int(spell.school_id)][code] += 1
-        if spell.aspect_id:
-            aspect_counts[int(spell.aspect_id)][code] += 1
+        if school_id:
+            school_counts[school_id][code] += 1
+        if aspect_id:
+            aspect_counts[aspect_id][code] += 1
 
-    linked_school_aspects: set[tuple[int, int]] = set(
-        DivineEntityAspect.objects.filter(
-            entity__entity_type__restricted_schools__isnull=False,
+    if catalog_schools is not None:
+        linked_school_aspects = set(
+            _catalog_school_aspects(catalog_schools, aspect_counts)
         )
-        .exclude(aspect__isnull=True)
-        .values_list(
-            "entity__entity_type__restricted_schools__id", "aspect_id",
+    else:
+        linked_school_aspects = set(
+            DivineEntityAspect.objects.filter(
+                entity__entity_type__restricted_schools__isnull=False,
+            )
+            .exclude(aspect__isnull=True)
+            .values_list(
+                "entity__entity_type__restricted_schools__id", "aspect_id",
+            )
+            .distinct()
         )
-        .distinct()
-    )
     for school_id, aspect_id in linked_school_aspects:
         for code, count in aspect_counts.get(int(aspect_id), {}).items():
             school_counts[int(school_id)][code] += int(count or 0)
 
+    entity_charts = {}
+    for entity in entities:
+        counts = Counter()
+        for aspect_id in {link.aspect_id for link in entity.aspects.all()}:
+            counts.update(aspect_counts.get(aspect_id, {}))
+        entity_charts[entity.pk] = _spell_attribute_chart_line(counts)
+
     return (
-        {school_id: _spell_attribute_chart_line(counts) for school_id, counts in school_counts.items()},
-        {aspect_id: _spell_attribute_chart_line(counts) for aspect_id, counts in aspect_counts.items()},
+        {key: _spell_attribute_chart_line(counts)
+         for key, counts in school_counts.items()},
+        {key: _spell_attribute_chart_line(counts)
+         for key, counts in aspect_counts.items()},
+        entity_charts,
     )
 
 
@@ -6317,6 +6367,7 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
     )
     advantage_rows: list[dict] = []
     disadvantage_rows: list[dict] = []
+    ranked_rows = {}
     for entry in entries:
         if entry.trait_level <= 0 and not (
             entry.trait.repeatable and entry.trait.min_level == 0
@@ -6473,7 +6524,21 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
                 f"**{entry.trait.name}**", "\n".join(labels),
                 row["description"],
             ) if part)
-        if entry.trait.repeatable:
+        if (
+            trait_purchases_as_ranks(entry.trait)
+            and not specification and not affiliations and not nobility
+        ):
+            previous = ranked_rows.get(entry.trait_id)
+            if previous:
+                previous["purchase_count"] += 1
+                previous["points"] += row["points"]
+                rank = _to_roman(previous["purchase_count"])
+                previous["display_name"] = f"{entry.trait.name} {rank}"
+                continue
+            ranked_rows[entry.trait_id] = row
+            row["purchase_count"] = 1
+            row["display_name"] += " I"
+        elif entry.trait.repeatable:
             row["display_name"] += f" ? Stufe {entry.trait_level}"
         if entry.trait.trait_type == Trait.TraitType.ADV:
             advantage_rows.append(row)
@@ -8293,9 +8358,15 @@ def _group_school_technique_rows(
         arcane_school_ids or divine_entity_by_school_id
         or daemonic_patron_binding is not None
     ):
-        spell_attribute_chart_by_school, _unused_aspect_charts = (
-            _spell_attribute_chart_maps()
+        chosen_entities = {
+            key: entity for key, entity in divine_entity_by_school_id.items()
+            if len(divine_entities_by_school_id[key]) > 1
+        }
+        spell_attribute_chart_by_school, _, entity_charts = (
+            _spell_attribute_chart_maps(entities=chosen_entities.values())
         )
+        for key, entity in chosen_entities.items():
+            spell_attribute_chart_by_school[key] = entity_charts[entity.pk]
     for group in groups.values():
         school_id = int(group.get("school_id") or 0)
         entity = divine_entity_by_school_id.get(school_id)
@@ -9014,9 +9085,6 @@ def _build_learning_rows(
             )
 
     learn_language_rows: list[dict] = []
-    free_language_remaining = max(
-        0, engine.free_language_slots() - character.int_bonus_languages.count(),
-    )
     for language in Language.objects.order_by("name"):
         base_state = language_lookup.get(language.id, {"level": 0, "write": False, "mother": False})
         free_level = engine.free_language_level(language.slug)
@@ -9028,20 +9096,13 @@ def _build_learning_rows(
                 "base_level": max(int(base_state["level"]), free_level),
                 "paid_level": int(base_state["level"]),
                 "min_level": free_level,
-                "free_available": (
-                    free_language_remaining > 0
-                    and int(base_state["level"]) < 3
-                    and not base_state["mother"]
-                    and int(language.max_level) >= 3
-                    and not free_level
-                ),
+                "free_available": False,
                 "max_level": int(language.max_level),
                 "base_write": bool(base_state["write"]),
                 "base_mother": bool(base_state["mother"]),
             }
         )
 
-    spell_attribute_chart_by_school, spell_attribute_chart_by_aspect = _spell_attribute_chart_maps()
     divine_binding = magic_engine._divine_binding()
     divine_entity = divine_binding.entity if divine_binding is not None else None
     divine_school = (
@@ -9094,8 +9155,14 @@ def _build_learning_rows(
         )
     schools = (
         School.objects.select_related("type")
-        .prefetch_related("druid_cults", "shaman_patrons")
+        .prefetch_related(
+            "allowed_divine_entity_types", "druid_cults__aspects",
+            "shaman_patrons__aspects",
+        )
         .order_by("type__name", "name")
+    )
+    spell_attribute_chart_by_school, spell_attribute_chart_by_aspect, _ = (
+        _spell_attribute_chart_maps(catalog_schools=schools)
     )
     for school in schools:
         base_level = int(school_levels.get(school.id, 0))
@@ -9547,7 +9614,7 @@ def _build_learning_rows(
             for category_name, rows in skill_groups.items()
         ],
         "learn_language_rows": learn_language_rows,
-        "learn_free_language_remaining": free_language_remaining,
+        "learn_free_language_remaining": 0,
         "learn_language_groups": [
             {"key": key, "name": name, "rows": rows}
             for key, name in [

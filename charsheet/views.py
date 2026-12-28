@@ -71,7 +71,9 @@ from .account_lifecycle import (
     account_deletion_blockers,
     delete_account_permanently,
 )
-from .learning_progression import weapon_mastery_weapon_type_definitions
+from .learning_progression import (
+    trait_purchases_as_ranks, weapon_mastery_weapon_type_definitions,
+)
 from .consumables import apply_consumable_effects, consumable_rolls
 from .session_management import (
     active_sessions_for_user,
@@ -210,6 +212,9 @@ from .lesson_rules import (
 from .sheet_loading import clear_sheet_inputs, loading_sheet
 from .sheet_context import (
     _divine_entity_card_kind_label,
+    _school_symbol_image_url,
+    _spell_attribute_chart_maps,
+    _to_roman,
     build_character_sheet_context,
     build_learning_panel_context,
     build_shop_panel_context,
@@ -4289,6 +4294,24 @@ def _creation_trait_keys(trait, values):
     return keys
 
 
+def _creation_trait_ranks(trait, values):
+    keys = _creation_trait_keys(trait, values)
+    if not trait_purchases_as_ranks(trait):
+        return keys, {}
+    purchases = [key for key in keys if values.get(key)]
+    count = len(purchases)
+    cost = trait.cost_for_level(1)
+    return [trait.slug], {
+        "rank_keys": json.dumps(purchases),
+        "rank_label": _to_roman(count),
+        "value": count,
+        "effective_value": count * cost,
+        "points_per_level": cost,
+        "points_by_level": [],
+        "max_level": None,
+    }
+
+
 def _creation_entity_choices(trait, choice_map, instance_key=None):
     instance_key = instance_key or trait.slug
     rows = []
@@ -5088,6 +5111,7 @@ def create_character(request):
                 "language_adds": language_adds,
                 "language_write_adds": language_write_adds,
                 "schools": schools,
+                "kami_id": _parse_positive_int(request.POST.get("kami_id")),
                 "lessons": lessons,
                 "weapon_masteries": weapon_masteries,
                 "weapon_arcana": weapon_arcana,
@@ -5169,6 +5193,10 @@ def create_character(request):
                     "Charakter kann nicht finalisiert werden. "
                     f"Ungültige Bereiche: {', '.join(invalid_sections)}.",
                 )
+                if not engine.phase_4_kami_valid():
+                    messages.error(
+                        request, "Kannushi: Bitte einen Kami wählen.",
+                    )
                 if not engine._phase_4_weapon_mastery_choices_are_valid():
                     messages.error(
                         request,
@@ -5276,6 +5304,7 @@ def create_character(request):
                 "entries": entries,
             }
         )
+    bonus_languages = engine.bonus_languages()
     phase_2_language_rows = []
     for language in Language.objects.order_by("name"):
         entry = phase_2_languages.get(language.slug, {"level": 0, "write": False, "mother": False})
@@ -5287,7 +5316,10 @@ def create_character(request):
                 "level": entry.get("level", 0),
                 "write": entry.get("write", False),
                 "mother": entry.get("mother", False),
-                "cost": engine.calc_language_cost(entry.get("level", 0), entry.get("write", False), entry.get("mother", False)),
+                "cost": engine.calc_language_cost(
+                    entry.get("level", 0), entry.get("write", False),
+                    entry.get("mother", False),
+                ) - (3 if language.slug in bonus_languages else 0),
             }
         )
 
@@ -5301,7 +5333,8 @@ def create_character(request):
         "specification_options", "allowed_races",
     ).order_by("name")
     for trait in disadvantage_traits:
-        for instance_key in _creation_trait_keys(trait, phase_3_values):
+        keys, ranks = _creation_trait_ranks(trait, phase_3_values)
+        for instance_key in keys:
             if not trait.is_available_for_gender(engine.gender):
                 continue
             if not trait.is_available_for_race(engine.race.pk):
@@ -5364,6 +5397,7 @@ def create_character(request):
                         ]
                     ),
                     "specification": phase_3_trait_specs.get(instance_key, {}),
+                    **ranks,
                 }
             )
 
@@ -5392,7 +5426,8 @@ def create_character(request):
         "specification_options", "allowed_races",
     ).order_by("name")
     for trait in advantage_traits:
-        for instance_key in _creation_trait_keys(trait, phase_4_values):
+        keys, ranks = _creation_trait_ranks(trait, phase_4_values)
+        for instance_key in keys:
             if not trait.is_available_for_gender(engine.gender):
                 continue
             if not trait.is_available_for_race(engine.race.pk):
@@ -5487,6 +5522,7 @@ def create_character(request):
                         if selected_level != ""
                         else 0
                     ),
+                    **ranks,
                 }
             )
 
@@ -5592,17 +5628,55 @@ def create_character(request):
         )
     phase_4_school_rows = []
     vampire_disallowed_school_ids = engine.vampire_disallowed_school_ids()
-    for school in School.objects.select_related("type").order_by("name"):
-        if school.id in vampire_disallowed_school_ids and phase_4_schools.get(str(school.id), 0) <= 0:
+    schools = School.objects.select_related("type").order_by("name")
+    school_charts = {}
+    kami_choices = {}
+    selected_kami = None
+    if draft.current_phase == 4:
+        schools = schools.prefetch_related(
+            "allowed_divine_entity_types", "druid_cults__aspects",
+            "shaman_patrons__aspects",
+        )
+        selected_kami = engine.phase_4_kami()
+        kami_choices = engine.kami_choices
+        school_charts, _, kami_charts = _spell_attribute_chart_maps(
+            catalog_schools=schools,
+            entities=(e for choices in kami_choices.values() for e in choices),
+        )
+    for school in schools:
+        level = phase_4_schools.get(str(school.id), 0)
+        if school.id in vampire_disallowed_school_ids and level <= 0:
             continue
-        description = (school.description or "").replace("\r\n", "\n").replace("\r", "\n")
+        description = (school.description or "").replace("\r\n", "\n")
+        chart = school_charts.get(school.pk, "")
+        options = []
+        for kami in kami_choices.get(school.pk, ()):
+            selected = level > 0 and kami == selected_kami
+            if selected:
+                chart = kami_charts[kami.pk]
+            options.append({
+                "id": kami.pk,
+                "name": kami.name,
+                "selected": selected,
+                "chart": kami_charts[kami.pk],
+                "aspects": ", ".join(sorted(
+                    link.aspect.name for link in kami.aspects.all()
+                    if link.aspect_id
+                )),
+            })
         phase_4_school_rows.append(
             {
                 "id": school.id,
                 "name": school.name,
-                "description": description,
-                "value": phase_4_schools.get(str(school.id), 0),
-                "counts_for_vampire_capacity": school.type.slug in {SCHOOL_ARCANE, SCHOOL_COMBAT},
+                "description": description.replace("\r", "\n"),
+                "symbol_image_url": _school_symbol_image_url(school),
+                "spell_attribute_chart": chart,
+                "kami_choices": options,
+                "school_chart": school_charts.get(school.pk, ""),
+                "value": level,
+                "counts_for_vampire_capacity": school.type.slug in {
+                    SCHOOL_ARCANE, SCHOOL_COMBAT,
+                },
             }
         )
     phase_4_lesson_rows = []
@@ -5783,6 +5857,9 @@ def create_character(request):
             "phase_1_spent": engine.sum_phase_1_attribute_costs(),
             "phase_2_skill_rows": phase_2_skill_rows,
             "phase_2_language_rows": phase_2_language_rows,
+            "int_languages_enabled": engine.int_languages_enabled,
+            "int_language_slots": engine.int_language_slots(),
+            "int_languages_used": len(bonus_languages),
             "countries": countries,
             "country_language_config": country_language_config,
             "phase_2_skill_spent": engine.sum_phase_2_skill_cost(),
@@ -5806,7 +5883,6 @@ def create_character(request):
             "phase_4_budget": engine.calculate_phase_4_budget(),
             "phase_4_base_budget": draft.race.phase_4_points,
             "phase_4_adv_spent": engine.sum_phase_4_advantages_cost(),
-            "phase_4_adv_budget": engine.calculate_phase_4_advantages_budget(),
             "phase_4_rest_spent": engine.sum_phase_4_rest_cost(),
             "phase_4_rest_budget": engine.calculate_phase_4_rest_budget(),
             "attribute_order": ATTRIBUTE_ORDER,
@@ -9093,7 +9169,7 @@ def _experience_partials_response(
     request, character: Character,
 ) -> JsonResponse:
     """Refresh EP displays without rebuilding unrelated sheet data."""
-    engine = character.get_engine(
+    character.get_engine(
         refresh=True,
         runtime_attribute_adjustments=_temporary_attribute_adjustments(
             request, character.pk,
@@ -9104,11 +9180,7 @@ def _experience_partials_response(
         "learn_magic_slot_summary": (
             character.get_magic_engine().get_spell_learning_slot_summary()
         ),
-        "learn_free_language_remaining": max(
-            0,
-            engine.free_language_slots()
-            - character.int_bonus_languages.count(),
-        ),
+        "learn_free_language_remaining": 0,
     }
     return JsonResponse({
         "ok": True,
