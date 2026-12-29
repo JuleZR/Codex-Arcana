@@ -17,7 +17,7 @@ from django.forms.models import BaseInlineFormSet
 from django.http import HttpResponseRedirect, JsonResponse
 from django.template.response import TemplateResponse
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Value
+from django.db.models import Q, TextField, Value
 from django.db.models.functions import Coalesce
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
@@ -40,6 +40,7 @@ from .constants import (
     ONE_HANDED,
     QUALITY_COLOR_MAP,
     RESOURCE_KEY_CHOICES,
+    CP_BUDGET,
     RULE_FLAG_CHOICES,
     SCHOOL_ARCANE,
     SCHOOL_COMBAT,
@@ -102,6 +103,7 @@ from .models import (
     OwnInventoryStat,
     AlchemicalBrewRequirement,
     ArmorStats,
+    CPStats,
     Aspect,
     Attribute,
     Character,
@@ -1879,6 +1881,15 @@ class ArmorStatsAdminForm(forms.ModelForm):
         return cleaned_data
 
 
+class CPStatsInline(admin.StackedInline):
+    model = CPStats
+    extra = 0
+    fields = (("cp_min", "cp_max", "cp_scale", "cp_steps"),)
+    formfield_overrides = {
+        TextField: {"widget": forms.TextInput(attrs={"size": 20})},
+    }
+
+
 class ArmorStatsInline(admin.StackedInline):
     """Inline editor for one-to-one armor stats on an item."""
 
@@ -2885,6 +2896,7 @@ class ItemSemanticEffectAdminForm(
     def _simple_target_choices(self):
         choices = [("", "-")]
         choices.append(("resource:artefact_rank", "Artefaktrang"))
+        choices.append((f"resource:{CP_BUDGET}", "CP"))
         choices.append((
             f"derived_stat:{ADDITIONAL_ARCANE_POWER}",
             "Zusätzlicher KP-Vorrat",
@@ -6953,6 +6965,7 @@ class ItemAdmin(admin.ModelAdmin):
     ordering = ("item_type__slug", "name")
     inlines = (
         ArmorStatsInline,
+        CPStatsInline,
         ShieldStatsInline,
         WeaponStatsInline,
         RangedWeaponStatsInline,

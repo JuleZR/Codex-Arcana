@@ -1031,6 +1031,68 @@ class AlchemicalBrewRequirement(models.Model):
         return f"{target} {self.required_level}"
 
 
+class CPStats(models.Model):
+    """CP prices for a catalog item."""
+
+    item = models.OneToOneField(Item, on_delete=models.CASCADE)
+    cp_min = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    cp_max = models.PositiveIntegerField(null=True, blank=True)
+    cp_scale = models.PositiveIntegerField(null=True, blank=True)
+    cp_steps = models.TextField(
+        blank=True, help_text="Beispiel: 1,2,3,5,8 (inklusive Mindestpreis)",
+    )
+
+    class Meta:
+        verbose_name = verbose_name_plural = "CP-Preis"
+
+    def prices(self):
+        low, high, scale = self.cp_min, self.cp_max, self.cp_scale
+        if not low or low < 1:
+            raise ValidationError({"cp_min": "Positiven Preis angeben."})
+        if self.cp_steps.strip():
+            if high is not None or scale is not None:
+                raise ValidationError({
+                    "cp_steps": "Nur ohne Höchstpreis und Schrittweite.",
+                })
+            parts = [part.strip() for part in self.cp_steps.split(",")]
+            if any(not part.isdecimal() or len(part) > 10 for part in parts):
+                raise ValidationError({
+                    "cp_steps": "Ganze Zahlen durch Kommas trennen.",
+                })
+            values = list(map(int, parts))
+            if (
+                values[0] != low or values != sorted(set(values))
+                or values[-1] > 2147483647
+            ):
+                raise ValidationError({
+                    "cp_steps": "Mit dem Mindestpreis beginnen und "
+                                "strikt aufsteigend angeben.",
+                })
+            return values
+        if high is None and scale is None:
+            return [low]
+        if high is not None and high <= low:
+            raise ValidationError({
+                "cp_max": "Der Höchstpreis muss über dem Mindestpreis liegen.",
+            })
+        scale = 1 if scale is None else scale
+        if scale < 1 or (high is not None and (high - low) % scale):
+            raise ValidationError({
+                "cp_scale": "Die Schrittweite muss positiv sein und "
+                            "den Höchstpreis erreichen.",
+            })
+        # Without a price cap, only the invested_cp field limits storage.
+        return range(low, high + 1 if high is not None else 2**31, scale)
+
+    def clean(self):
+        super().clean()
+        self.prices()
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
 class ArmorStats(models.Model):
     """Armor protection, physical component metadata, and covered hit zones."""
 

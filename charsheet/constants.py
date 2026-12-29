@@ -31,6 +31,7 @@ ALCHEMIST_ALMANAC = "alchemist_almanac"
 # Classification only; independent of name display and social status.
 HEROIC_LINEAGE = "heroic_lineage"
 ALCHEMICAL_BREW_LEARNING_SLOT = "alchemical_brew"
+CP_BUDGET = "cp_budget"
 WOUND_PENALTY_MOD = "wound_penalty_mod"
 ARMOR_PENALTY_IGNORE = "armor_penalty_ignore"
 SHIELD_PENALTY_IGNORE = "shield_penalty_ignore"
@@ -224,6 +225,7 @@ SKILL_CATEGORY_CHOICES = [
 PROFICIENCY_GROUP_FOREIGN_LANGUAGES = "foreign_languages"
 LANGUAGE_LITERACY_MIN_LEVEL = 3
 RESOURCE_KEY_CHOICES = [
+    (CP_BUDGET, "CP"),
     ("personal_fame_point", "Persönliche Ruhmpunkte"),
     ("personal_fame_rank", "Persönlicher Rang"),
     ("artefact_rank", "Artefaktrang"),

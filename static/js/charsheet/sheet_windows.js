@@ -6,7 +6,7 @@ const byId = id => document.getElementById(id);
 const isOpen = id => byId(id)?.classList.contains("is-open");
 const controller = id => byId(id)?.__floatingWindowController;
 const shopModules = () => Promise.all([
-  import("./shop_menu.js?v=20261216-windows"),
+  import("./shop_menu.js?v=20261229-cp6"),
   import("./item_form.js?v=20261221-spell-grants"),
 ]);
 const learningModule = () => import("./learning_menu.js?v=20261221-spell-slots");
@@ -62,6 +62,7 @@ function mount(loader, fragment, modules, shop) {
   }
   initStandardFloatingWindows();
   if (shop) {
+    initTabs(byId("shopWindow"));
     modules[0].initShopMenu();
     modules[1].initItemForm();
     window.initializeMagicConditionPickers?.(byId("shopItemWindow"));

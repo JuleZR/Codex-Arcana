@@ -14,6 +14,7 @@ from charsheet.constants import (
     ADDITIONAL_ARCANE_POWER,
     ARCANE_POWER,
     ARTIFACT_RANK,
+    CP_BUDGET,
     DEADLY,
     DEFENSE_GW,
     DEFENSE_SR,
@@ -45,6 +46,7 @@ from charsheet.magic_effects import TEXT_TARGET_KIND
 from charsheet.modifiers.definitions import (
     DIVISION_OPERATORS, ModifierOperator, TargetDomain,
 )
+from charsheet.engine.character_equipment import race_item_ids
 from charsheet.models import (
     Aspect,
     ArmorStats,
@@ -413,7 +415,9 @@ def _build_magic_modifier_payload(target_kind: str, raw_value, row_data) -> dict
         target_slug = str(row_data.get("target_rule_flag") or "").strip()
         if target_slug not in rule_flag_keys:
             return None
-        payload["target_kind"] = TARGET_KIND_STAT
+        payload["target_kind"] = (
+            CP_BUDGET if target_slug == CP_BUDGET else TARGET_KIND_STAT
+        )
         payload["target_slug"] = target_slug
         payload["value"] = 1
     elif target_kind == TARGET_KIND_ATTRIBUTE:
@@ -466,7 +470,8 @@ def _build_magic_modifier_payload(target_kind: str, raw_value, row_data) -> dict
         payload["target_wound_stage_position"] = position
         payload["value"] = int(count)
     elif target_kind in {
-        ARTIFACT_RANK, ADDITIONAL_ARCANE_POWER, *dict(RELOAD_TIME_CHOICES),
+        ARTIFACT_RANK, CP_BUDGET, ADDITIONAL_ARCANE_POWER,
+        *dict(RELOAD_TIME_CHOICES),
     }:
         payload["target_slug"] = target_kind
     elif target_kind == TARGET_KIND_MOVEMENT:
@@ -921,7 +926,7 @@ def _magic_payload_to_semantic_effect_kwargs(payload: dict[str, object]) -> dict
         target_domain = TargetDomain.SPELL_FOCUS
     elif target_kind in {"school_level", "school_level_grant"}:
         target_domain = TargetDomain.SCHOOL_LEVEL
-    elif target_kind in {ARTIFACT_RANK, ADDITIONAL_ARCANE_POWER}:
+    elif target_kind in {ARTIFACT_RANK, CP_BUDGET, ADDITIONAL_ARCANE_POWER}:
         target_domain = (
             TargetDomain.DERIVED_STAT
             if target_kind == ADDITIONAL_ARCANE_POWER
@@ -1354,8 +1359,9 @@ def _normalize_redundant_character_item_overrides(
         "weight_override": item.weight,
         "size_class_override": item.size_class,
         "description": item.description or "",
-        "invested_cp": item.invested_cp,
     }
+    if not hasattr(item, "cpstats"):
+        comparisons["invested_cp"] = item.invested_cp
     if weapon is not None:
         comparisons.update(
             {
@@ -1442,6 +1448,9 @@ def apply_character_item_modifications(
     quality = _read_quality(post_data, "quality", character_item.quality or character_item.item.default_quality)
     invested_cp = _read_int(post_data, "invested_cp", character_item.invested_cp or item.invested_cp or 0, minimum=0)
     invested_cp_steps = str(item.invested_cp_steps or "").strip()
+    if character_item.invested_cp and hasattr(item, "cpstats"):
+        invested_cp = character_item.invested_cp
+        invested_cp_steps = ""
     experience_cost = _read_int(post_data, "experience_cost", 0, minimum=0)
     money_cost = _read_int(post_data, "money_cost", 0, minimum=0)
     not_buyable = bool(post_data.get("not_buyable"))
@@ -1534,7 +1543,8 @@ def apply_character_item_modifications(
             if allow_catalog_flags:
                 item.not_buyable = not_buyable
                 item.not_sellable = not_sellable
-                item.invested_cp_steps = invested_cp_steps
+                if not hasattr(item, "cpstats"):
+                    item.invested_cp_steps = invested_cp_steps
                 item.full_clean()
                 item.save(update_fields=["not_buyable", "not_sellable", "invested_cp_steps"])
             if remove_image and character_item.image_override:
@@ -1895,6 +1905,12 @@ def create_custom_shop_item(post_data, files_data=None, *, catalog_group=None):
 def buy_shop_cart(character: Character, payload: dict[str, object]) -> tuple[dict[str, object], int]:
     """Buy all cart entries atomically and return JSON payload plus status code."""
     cart_items = payload.get("items") or []
+    if isinstance(cart_items, list) and any(
+        isinstance(row, dict) and "invested_cp" in row for row in cart_items
+    ):
+        return trade_shop_cart(character, {
+            "buy_items": cart_items, "discount": payload.get("discount"),
+        })
     discount = payload.get("discount") or 0
     try:
         discount_percent = max(-100, min(100, int(discount)))
@@ -1915,7 +1931,9 @@ def buy_shop_cart(character: Character, payload: dict[str, object]) -> tuple[dic
         if qty < 1:
             return {"ok": False, "error": "invalid_qty"}, 400
 
-        item = Item.objects.filter(pk=item_id, catalog_group__isnull=True).first()
+        item = Item.objects.filter(
+            pk=item_id, catalog_group__isnull=True, cpstats__isnull=True,
+        ).first()
         if item is None:
             return {"ok": False, "error": "item_not_found"}, 400
         if item.not_buyable:
@@ -2071,7 +2089,10 @@ def trade_shop_cart(character: Character, payload: dict[str, object]) -> tuple[d
     except (TypeError, ValueError):
         discount_percent = 0
 
-    normalized_buys: list[tuple[Item, int, str]] = []
+    normalized_buys: list[tuple[Item, int, str, int | None]] = []
+    cp_total = 0
+    locked = Character.objects.select_for_update().get(pk=character.pk)
+    character.money = locked.money
     buy_subtotal = 0
     for entry in buy_items:
         try:
@@ -2082,20 +2103,47 @@ def trade_shop_cart(character: Character, payload: dict[str, object]) -> tuple[d
         if qty < 1:
             return {"ok": False, "error": "invalid_qty"}, 400
 
-        item = Item.objects.filter(pk=item_id, catalog_group__isnull=True).first()
+        item = Item.objects.select_related("cpstats").filter(
+            pk=item_id, catalog_group__isnull=True,
+        ).first()
         if item is None:
             return {"ok": False, "error": "item_not_found"}, 400
-        if item.not_buyable:
-            return {"ok": False, "error": "item_not_buyable"}, 400
-        quality = ItemEngine.normalize_quality(entry.get("quality") or item.default_quality)
-        if Quality.objects.filter(
-            pk=quality, excluded_from_shop=True,
-        ).exists():
-            return {"ok": False, "error": "quality_not_buyable"}, 400
+        cost = entry.get("invested_cp")
+        if hasattr(item, "cpstats"):
+            if (
+                type(cost) is not int or type(entry["qty"]) is not int
+                or qty != 1 or item.pk in race_item_ids()
+            ):
+                return {"ok": False, "error": "invalid_cp"}, 400
+            try:
+                if cost not in item.cpstats.prices():
+                    return {"ok": False, "error": "invalid_cp"}, 400
+            except ValidationError:
+                return {"ok": False, "error": "invalid_cp"}, 400
+            cp_total += cost
+            quality = item.default_quality_id
+        elif "invested_cp" in entry:
+            return {"ok": False, "error": "invalid_cp"}, 400
+        else:
+            if item.not_buyable:
+                return {"ok": False, "error": "item_not_buyable"}, 400
+            quality = ItemEngine.normalize_quality(
+                entry.get("quality") or item.default_quality,
+            )
+            if Quality.objects.filter(
+                pk=quality, excluded_from_shop=True,
+            ).exists():
+                return {"ok": False, "error": "quality_not_buyable"}, 400
         if not item.stackable and qty != 1:
             return {"ok": False, "error": "non_stackable_qty"}, 400
-        normalized_buys.append((item, qty, quality))
-        buy_subtotal += ItemEngine.price_for_item_and_quality(item, quality) * qty
+        normalized_buys.append((item, qty, quality, cost))
+        if cost is None:
+            buy_subtotal += ItemEngine.price_for_item_and_quality(
+                item, quality,
+            ) * qty
+
+    if cp_total and cp_total > locked.available_cp:
+        return {"ok": False, "error": "insufficient_cp"}, 200
 
     requested_sell_quantities: dict[int, int] = {}
     for entry in sell_items:
@@ -2146,7 +2194,8 @@ def trade_shop_cart(character: Character, payload: dict[str, object]) -> tuple[d
 
     with transaction.atomic():
         character.money = int(character.money) - buy_total + sell_total
-        character.save(update_fields=["money"])
+        character.cp_spent = locked.cp_spent + cp_total
+        character.save(update_fields=["money", "cp_spent"])
 
         for character_item, qty, _unit_price in normalized_sells:
             if qty >= character_item.amount:
@@ -2157,8 +2206,8 @@ def trade_shop_cart(character: Character, payload: dict[str, object]) -> tuple[d
                 character_item.full_clean()
                 character_item.save(update_fields=["amount"])
 
-        for item, qty, quality in normalized_buys:
-            if item.stackable:
+        for item, qty, quality, cost in normalized_buys:
+            if item.stackable and cost is None:
                 existing = CharacterItem.objects.filter(
                     owner=character,
                     original_owner_character=character,
@@ -2190,6 +2239,7 @@ def trade_shop_cart(character: Character, payload: dict[str, object]) -> tuple[d
                         original_owner_character=character,
                         item=item,
                         amount=1,
+                        invested_cp=cost,
                         equipped=False,
                         quality_id=quality
                         )
@@ -2204,4 +2254,5 @@ def trade_shop_cart(character: Character, payload: dict[str, object]) -> tuple[d
         "buy_total": buy_total,
         "sell_total": sell_total,
         "net_total": net_total,
+        "spent_cp": cp_total,
     }, 200

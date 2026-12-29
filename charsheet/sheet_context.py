@@ -22,6 +22,7 @@ from charsheet.constants import (
     ARMOR_PENALTY_IGNORE,
     ARCANE_POWER,
     ARTIFACT_RANK,
+    CP_BUDGET,
     ATTRIBUTE_ORDER,
     ATTR_CHA,
     ATTR_GE,
@@ -1961,6 +1962,9 @@ def _serialize_item_semantic_effect_payload(
         payload["target_kind"] = "attribute"
         payload["target_attribute"] = target_key
         payload["target_display"] = dict(ATTRIBUTE_ORDER).get(target_key, target_key)
+    elif target_domain == "resource" and target_key == CP_BUDGET:
+        payload["target_kind"] = CP_BUDGET
+        payload["target_display"] = "CP"
     elif (
         target_domain == "resource" and target_key == ARTIFACT_RANK
     ) or (
@@ -6390,12 +6394,14 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
             display_specification = _trait_name_suffix(character, entry)
         display_name = _trait_display_name(entry.trait, display_specification)
         nobility = nobility_editor_payload(entry)
+        level = purchased_levels.get(entry.pk, entry.trait_level)
         row = {
             "id": entry.id,
             "name": entry.trait.name,
             "description": entry.trait.description,
-            "points": entry.trait.cost_for_level(
-                purchased_levels.get(entry.pk, entry.trait_level),
+            "points": (
+                level if entry.trait.slug == "adv_magic_item"
+                else entry.trait.cost_for_level(level)
             ),
             "can_edit_specification": bool(entry.trait.has_specification),
             "organization_rank_choices": [],
@@ -8583,6 +8589,14 @@ def _shop_item_sections(items: list[dict]) -> list[dict]:
     )
 
 
+def _shop_cp_items():
+    items = Item.objects.filter(
+        catalog_group__isnull=True, cpstats__isnull=False,
+    ).exclude(pk__in=_race_item_ids()).select_related("cpstats")
+    for item in items.order_by("name"):
+        yield {"item": item, "prices": item.cpstats.prices()}
+
+
 def _build_shop_item_groups() -> list[dict]:
     """Build grouped shop rows from all buyable items."""
     grouped_items: dict[str, list[dict]] = {}
@@ -8591,7 +8605,10 @@ def _build_shop_item_groups() -> list[dict]:
     race_item_ids = _race_item_ids()
     buyable_items = (
         Item.objects
-        .filter(catalog_group__isnull=True, not_buyable=False)
+        .filter(
+            catalog_group__isnull=True, not_buyable=False,
+            cpstats__isnull=True,
+        )
         .exclude(pk__in=race_item_ids)
         .select_related(
             "item_type",
@@ -10467,6 +10484,7 @@ def build_shop_panel_context(character):
         # Sheet refreshes do not render the shop. Build its catalogs only when
         # a template actually uses them, and keep the result for this context.
         "shop_item_groups": SimpleLazyObject(_build_shop_item_groups),
+        "shop_cp_items": _shop_cp_items(),
         "shop_sell_item_groups": SimpleLazyObject(
             lambda: _build_shop_sell_item_groups(character)
         ),
@@ -10502,6 +10520,7 @@ def build_shop_panel_context(character):
             ("wound_penalty_mod", "Wundabzüge"),
             *RELOAD_TIME_CHOICES,
             (ARTIFACT_RANK, "Artefaktrang"),
+            (CP_BUDGET, "CP"),
             ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
             ("movement", "Bewegung"),
             ("skill", "Einzelne Fertigkeit"),
@@ -10524,6 +10543,7 @@ def build_shop_panel_context(character):
             ("wound_penalty_mod", "Wundabzüge"),
             *RELOAD_TIME_CHOICES,
             (ARTIFACT_RANK, "Artefaktrang"),
+            (CP_BUDGET, "CP"),
             ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
             ("movement", "Bewegung"),
             ("skill", "Einzelne Fertigkeit"),

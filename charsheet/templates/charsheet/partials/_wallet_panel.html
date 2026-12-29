@@ -2,11 +2,17 @@
   <div class="wallet_header">
     <h2 class="wallet_title">Geldb&ouml;rse</h2>
   </div>
+  {% with cp=character.available_cp %}
   <div
     class="wallet_total"
-    aria-label="Geldboerse: {{ wallet_total_ks }} Kupfer"
+    data-cp-budget="{{ cp|stringformat:'d' }}"
+    aria-label="Geldbörse: {% if cp %}{{ cp }} CP, {% endif %}{{ wallet_total_ks }} Kupfer"
     tabindex="0"
   >
+    {% if cp %}
+      <span class="wallet_coin wallet_coin--cp" aria-hidden="true"></span>
+      <strong>{{ cp }}</strong>
+    {% endif %}
     <span class="wallet_total__value">{{ wallet_total_ks }}</span>
     <span class="wallet_coin wallet_coin--copper wallet_coin--inline" aria-hidden="true"></span>
     <span class="wallet_conversion_tooltip" role="tooltip">
@@ -25,4 +31,5 @@
       </span>
     </span>
   </div>
+  {% endwith %}
 </div>

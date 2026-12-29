@@ -3,6 +3,7 @@
 from charsheet.constants import (
     ADDITIONAL_ARCANE_POWER,
     ARTIFACT_RANK,
+    CP_BUDGET,
     MELEE_MANEUVERS,
     SCHOOL_ARCANE,
     SCHOOL_COMBAT,
@@ -56,6 +57,7 @@ EFFECT_AREA_ALIASES = {
     "none": "choice",
     "creature_attack": "combat",
     ARTIFACT_RANK: "resource",
+    CP_BUDGET: "resource",
     ADDITIONAL_ARCANE_POWER: "derived_stat",
     "stat": "derived_stat",
     "category": "skill_category",

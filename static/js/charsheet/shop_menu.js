@@ -25,6 +25,9 @@ export function initShopMenu() {
   const addItemBtn = document.getElementById("shopAddItemBtn");
   const buyModeBtn = document.getElementById("shop-tab-buy");
   const sellModeBtn = document.getElementById("shop-tab-sell");
+  const cpModeBtn = document.getElementById("shop-tab-cp");
+  const cpBalance = document.getElementById("shopCpBalance");
+  const cpTotal = document.getElementById("shopCpTotal");
   const listTitle = document.getElementById("shopListTitle");
   const cartTitle = document.getElementById("shopCartTitle");
   let modePanels = Array.from(document.querySelectorAll("[data-shop-mode-panel]"));
@@ -121,7 +124,8 @@ export function initShopMenu() {
     return `cart-${cartCounter}`;
   };
   const syncModeFromTabs = () => {
-    currentMode = sellModeBtn.getAttribute("aria-selected") === "true" ? "sell" : "buy";
+    currentMode = cpModeBtn?.getAttribute("aria-selected") === "true" ? "cp"
+      : sellModeBtn.getAttribute("aria-selected") === "true" ? "sell" : "buy";
   };
   const currentPanel = () => modePanels.find((panel) => panel.getAttribute("data-shop-mode-panel") === currentMode) || null;
   const currentGroups = () => Array.from(currentPanel()?.querySelectorAll("[data-shop-group]") || []);
@@ -132,17 +136,18 @@ export function initShopMenu() {
   };
   const syncModeUi = () => {
     const isSellMode = currentMode === "sell";
-    buyModeBtn.classList.toggle("is-active", !isSellMode);
-    buyModeBtn.setAttribute("aria-pressed", isSellMode ? "false" : "true");
+    buyModeBtn.classList.toggle("is-active", currentMode === "buy");
+    buyModeBtn.setAttribute("aria-pressed", String(currentMode === "buy"));
+    cpModeBtn?.classList.toggle("is-active", currentMode === "cp");
     sellModeBtn.classList.toggle("is-active", isSellMode);
     sellModeBtn.setAttribute("aria-pressed", isSellMode ? "true" : "false");
     modePanels.forEach((panel) => {
       panel.hidden = panel.getAttribute("data-shop-mode-panel") !== currentMode;
     });
     if (addItemBtn instanceof HTMLElement) {
-      addItemBtn.hidden = isSellMode;
+      addItemBtn.hidden = currentMode !== "buy";
     }
-    listTitle.textContent = isSellMode ? "Besitzwaren" : "Handelswaren";
+    listTitle.textContent = currentMode === "cp" ? "Magische Gegenstände" : isSellMode ? "Besitzwaren" : "Handelswaren";
     cartTitle.textContent = "Deine Auswahl";
     finalLabelEl.textContent = "Handelssaldo";
     syncActionSeal();
@@ -150,6 +155,7 @@ export function initShopMenu() {
   syncActionSeal();
   const readResalePercent = () => Math.min(100, Math.max(0, readInt(resaleInput.value, 50)));
   const unitPriceForEntry = (entry) => {
+    if (entry.mode === "cp") return entry.investedCp;
     if (entry.mode === "sell") {
       return Math.max(0, Math.round(readInt(entry.unitPrice, 0) * readResalePercent() / 100));
     }
@@ -157,6 +163,16 @@ export function initShopMenu() {
   };
   const parseRowPayload = (row) => {
     const mode = String(row.getAttribute("data-shop-mode") || "buy");
+    if (mode === "cp") {
+      const min = Number(row.getAttribute("data-cp-min"));
+      const steps = row.getAttribute("data-cp-steps")?.split(",").map(Number);
+      return {
+        mode, id: row.getAttribute("data-shop-id"), name: row.getAttribute("data-shop-name"),
+        qty: 1, investedCp: min, min, steps,
+        max: steps?.at(-1) || Number(row.getAttribute("data-cp-max")) || null,
+        scale: Number(row.getAttribute("data-cp-scale")),
+      };
+    }
     if (mode === "sell") {
       return {
         mode,
@@ -224,11 +240,23 @@ export function initShopMenu() {
     const counter = document.getElementById("shopItemCount");
     if (counter) counter.textContent = `${fmtNumber(matchCount)} Artikel`;
   };
+  const cpControls = (entry) => {
+    const { min, max, scale, steps, investedCp } = entry;
+    if (!scale && !steps) return '<span class="market_cp_fixed">Festpreis</span>';
+    const label = `CP für ${escapeHtml(entry.name)}`;
+    return `<div class="market_qty_stepper market_cp_choice">
+        <button type="button" data-cp-shift="-1" aria-label="${label} verringern" ${investedCp <= min ? "disabled" : ""}>−</button>
+        <input class="market_qty_input" data-cart-cp required type="text" inputmode="numeric" aria-label="${label}" value="${investedCp}">
+        <button type="button" data-cp-shift="1" aria-label="${label} erhöhen" ${max && investedCp >= max ? "disabled" : ""}>+</button>
+    </div>`;
+  };
   const render = () => {
     const rows = [];
+    const cpRows = [];
     cart.forEach((entry, cartKey) => {
       const unitPrice = unitPriceForEntry(entry);
       const lineTotal = unitPrice * entry.qty;
+      const formatPrice = entry.mode === "cp" ? (price) => `${fmtNumber(price)} CP` : fmtKs;
       const qualityIndex = BUY_QUALITY_ORDER.indexOf(normalizeQuality(entry.quality));
       const qualityAdjustable = entry.mode === "buy" && entry.showsQuality;
       const disableDown = !qualityAdjustable || qualityIndex <= 0 ? "disabled" : "";
@@ -253,23 +281,31 @@ export function initShopMenu() {
       const shownQuality = entry.qualityPrices?.[entry.quality]?.quality || entry.quality;
       const qualityLabel = entry.showsQuality
         ? ` · ${escapeHtml(QUALITY_LABELS[shownQuality] || "")}` : "";
-      rows.push(`
+      const group = entry.mode === "cp" ? cpRows : rows;
+      group.push(`
         <tr data-cart-key="${cartKey}">
           <td class="market_cart_main">
             ${entry.showsQuality ? `<div class="market_cart_quality">${qualityControls}</div>` : ""}
             <div class="market_cart_description">
               <div class="market_cart_name"><span>${escapeHtml(entry.name)}</span><button type="button" class="market_remove" data-cart-remove aria-label="Gegenstand entfernen">×</button></div>
-              <small>${entry.mode === "sell" ? "Verkaufen" : "Kaufen"}${qualityLabel} · ${fmtKs(unitPrice)} / Stück</small>
+              ${entry.mode === "cp" ? "" :
+                `<small>${entry.mode === "sell" ? "Verkaufen" : "Kaufen"}${qualityLabel} · ${formatPrice(unitPrice)} / Stück</small>`}
             </div>
           </td>
-          <td class="market_cart_qty">${qtyControls}</td>
-          <td class="market_cart_total">${fmtKs(lineTotal)}</td>
+          <td class="market_cart_qty">${entry.mode === "cp" ? cpControls(entry) : qtyControls}</td>
+          <td class="market_cart_total">${formatPrice(lineTotal)}</td>
         </tr>
       `);
     });
 
-    cartBody.innerHTML = rows.length
-      ? rows.join("")
+    const section = (items, isCp) => items.length ? `
+      <tr class="market_columns market_columns--cart${isCp ? " market_columns--cp" : ""}">
+        <th scope="col">${isCp ? "Magische Gegenstände" : "Gegenstand / Qualität"}</th>
+        <th scope="col">${isCp ? "CP-Einsatz" : "Menge"}</th>
+        <th scope="col">Wert</th>
+      </tr>${items.join("")}` : "";
+    cartBody.innerHTML = cart.size
+      ? section(rows, false) + section(cpRows, true)
       : '<tr class="market_cart_empty"><td colspan="3">Noch keine Gegenstände ausgewählt.<br>Wähle eine Ware aus dem Verzeichnis.</td></tr>';
     const cartCount = document.getElementById("shopCartCount");
     if (cartCount) cartCount.textContent = fmtNumber(cart.size);
@@ -306,18 +342,34 @@ export function initShopMenu() {
     const simulatedBalance = baseBalance - finalValue;
 
     subtotalEl.textContent = fmtKs(buySubtotal);
-    document.getElementById("shopSellSubtotal").textContent = fmtKs(Array.from(cart.values())
+    const sellBase = Array.from(cart.values())
       .filter((entry) => entry.mode === "sell")
-      .reduce((sum, entry) => sum + entry.unitPrice * entry.qty, 0));
+      .reduce((sum, entry) => sum + entry.unitPrice * entry.qty, 0);
+    document.getElementById("shopSellSubtotal").textContent = fmtKs(sellBase);
+    document.getElementById("shopBuyRow").hidden = buySubtotal <= 0;
+    document.getElementById("shopDiscountRow").hidden = buySubtotal <= 0;
+    document.getElementById("shopSellRow").hidden = sellBase <= 0;
+    document.getElementById("shopResaleRow").hidden = sellBase <= 0;
+    const hasMoney = buySubtotal > 0 || sellBase > 0;
+    document.getElementById("shopBalanceRow").hidden = !hasMoney;
+    document.getElementById("shopFinalRow").hidden = !hasMoney;
     document.getElementById("shopDiscountAmount").textContent = `−${fmtKs(buySubtotal - discountedBuyTotal)}`;
     document.getElementById("shopResaleAmount").textContent = `+${fmtKs(sellSubtotal)}`;
     finalEl.textContent = fmtKs(finalValue);
     balanceEl.textContent = fmtKs(simulatedBalance);
     balanceEl.classList.toggle("is-negative", simulatedBalance < 0);
+    updateCpTotal();
     actionBtn.disabled = transactionPending || !cart.size;
   };
+  const updateCpTotal = () => {
+    if (cpTotal) {
+      const spent = Array.from(cart.values()).reduce((sum, entry) => sum + (entry.investedCp || 0), 0);
+      document.getElementById("shopCpRow").hidden = !spent;
+      cpTotal.textContent = `${fmtNumber(spent)} CP`;
+    }
+  };
   const switchMode = (nextMode) => {
-    if (nextMode !== "buy" && nextMode !== "sell") {
+    if (!["buy", "sell", "cp"].includes(nextMode)) {
       return;
     }
     currentMode = nextMode;
@@ -333,7 +385,7 @@ export function initShopMenu() {
   document.getElementById("shopCollapseAll")?.addEventListener("click", () => setAllGroups(false));
 
   filterInput.addEventListener("input", applyFilter);
-  [buyModeBtn, sellModeBtn].forEach((tabBtn) => {
+  [buyModeBtn, sellModeBtn, cpModeBtn].filter(Boolean).forEach((tabBtn) => {
     tabBtn.addEventListener("click", () => {
       syncModeFromTabs();
       switchMode(currentMode);
@@ -361,6 +413,11 @@ export function initShopMenu() {
     }
 
     const payload = parseRowPayload(row);
+    if (payload.mode === "cp") {
+      cart.set(createEntryKey(), payload);
+      render();
+      return;
+    }
     if (payload.mode === "sell") {
       if (!payload.characterItemId || !payload.name || payload.unitPrice < 0) {
         return;
@@ -421,6 +478,18 @@ export function initShopMenu() {
       return;
     }
 
+    if (entry.mode === "cp" && target.hasAttribute("data-cp-shift")) {
+      const direction = Number(target.getAttribute("data-cp-shift"));
+      const next = entry.steps
+        ? entry.steps[entry.steps.indexOf(entry.investedCp) + direction]
+        : entry.investedCp + direction * entry.scale;
+      if (!next || next < entry.min || (entry.max && next > entry.max)) return;
+      entry.investedCp = next;
+      render();
+      cartBody.querySelector(`[data-cart-key="${cartKey}"] [data-cp-shift="${direction}"]`)?.focus();
+      return;
+    }
+
     if (target.hasAttribute("data-cart-qty-dec") || target.hasAttribute("data-cart-qty-inc")) {
       if (!entry.stackable) {
         return;
@@ -467,6 +536,26 @@ export function initShopMenu() {
   cartBody.addEventListener("input", (event) => {
     if (transactionPending) return;
     const target = event.target;
+    if (target.hasAttribute("data-cart-cp")) {
+      const row = target.closest("[data-cart-key]");
+      const entry = cart.get(row.getAttribute("data-cart-key"));
+      const cost = Number(target.value);
+      const valid = /^\d+$/.test(target.value) && Number.isSafeInteger(cost) &&
+        (entry.steps ? entry.steps.includes(cost) :
+          cost >= entry.min && (!entry.max || cost <= entry.max) && (cost - entry.min) % entry.scale === 0);
+      target.setCustomValidity(valid ? "" : "Bitte eine gültige CP-Stufe eingeben.");
+      if (!valid) {
+        actionBtn.disabled = true;
+        return;
+      }
+      entry.investedCp = cost;
+      row.querySelector(".market_cart_total").textContent = `${fmtNumber(entry.investedCp)} CP`;
+      row.querySelector('[data-cp-shift="-1"]').disabled = entry.investedCp <= entry.min;
+      row.querySelector('[data-cp-shift="1"]').disabled = !!entry.max && entry.investedCp >= entry.max;
+      updateCpTotal();
+      actionBtn.disabled = !!cartBody.querySelector("[data-cart-cp]:invalid");
+      return;
+    }
     if (!(target instanceof HTMLInputElement) || !target.hasAttribute("data-cart-qty")) {
       return;
     }
@@ -491,6 +580,16 @@ export function initShopMenu() {
     replacement?.setSelectionRange(selectionStart, selectionEnd);
   });
 
+  const syncCp = () => {
+    if (!cpBalance || !cpModeBtn) return;
+    const wallet = document.querySelector("#sheetWalletPanel [data-cp-budget]");
+    if (!wallet) return;
+    const cp = Number(wallet.dataset.cpBudget);
+    cpBalance.textContent = `${fmtNumber(cp)} CP`;
+    cpBalance.parentElement.hidden = !cp;
+    if (!cp && currentMode === "cp") buyModeBtn.click();
+    cpModeBtn.disabled = cpModeBtn.hidden = !cp;
+  };
   const syncShop = (targets) => {
     if (transactionPending) return;
     if (targets.includes("shop-panel-sell")) {
@@ -517,6 +616,7 @@ export function initShopMenu() {
       applyFilter();
     }
     if (targets.includes("sheetWalletPanel") || targets.includes("sheetSecondaryPage")) {
+      syncCp();
       const value = document.querySelector("#sheetWalletPanel .wallet_total__value");
       if (value) {
         baseBalance = readInt(value.textContent.replace(/[^\d-]/g, ""), baseBalance);
@@ -556,8 +656,10 @@ export function initShopMenu() {
 
     const payload = {
       buy_items: Array.from(cart.values())
-        .filter((entry) => entry.mode === "buy")
-        .map((entry) => ({
+        .filter((entry) => entry.mode !== "sell")
+        .map((entry) => entry.mode === "cp" ? {
+          id: entry.id, qty: 1, invested_cp: entry.investedCp,
+        } : ({
           id: entry.id,
           qty: entry.stackable ? entry.qty : 1,
           quality: normalizeQuality(entry.quality),
@@ -598,6 +700,7 @@ export function initShopMenu() {
           document.body.dataset.externalRefreshSignature = String(data.signature);
         }
         applySheetPartials(data);
+        syncCp();
         lastResalePercent = null;
         modePanels = Array.from(document.querySelectorAll("[data-shop-mode-panel]"));
         sellGroupDisclosureState = initPersistentDetails(
@@ -609,6 +712,10 @@ export function initShopMenu() {
         render();
         await animateMoneyBalance(previousBalance, baseBalance);
         if (statusEl) statusEl.textContent = "Handel abgeschlossen.";
+        return;
+      }
+      if (data?.error === "insufficient_cp") {
+        if (statusEl) statusEl.textContent = "Du hast nicht genug CP für diesen Handel.";
         return;
       }
       if (data?.error === "insufficient_funds") {

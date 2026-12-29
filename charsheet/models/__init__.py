@@ -114,6 +114,7 @@ from .vampirism import (
 )
 from .items import (
     ArmorStats,
+    CPStats,
     CharacterItemDisclosure,
     CharacterItemEffectIdentification,
     CharacterItemIdentificationState,
@@ -226,6 +227,7 @@ __all__ = [
     "CareerPathTechnique",
     "CharacterCareerPathPurchase",
     "ArmorStats",
+    "CPStats",
     "AccountSecurityEvent",
     "AuthenticationThrottle",
     "Aspect",

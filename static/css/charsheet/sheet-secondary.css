@@ -1389,6 +1389,24 @@ body.charsheet-page .attribute_table .mod-badge.has_conditional_modifiers,
   --coin-edge: #515d67;
 }
 
+.wallet_coin--cp {
+  --coin-light: #ddfffa;
+  --coin-face: #80d5ca;
+  --coin-shade: #418980;
+  --coin-edge: #204e50;
+}
+
+.wallet_coin--cp::before {
+  content: "CP";
+  display: grid;
+  place-items: center;
+  background: none;
+  mix-blend-mode: normal;
+  font: bold 9px/1 Georgia, serif;
+  color: var(--coin-edge);
+  text-shadow: 0 1px var(--coin-light);
+}
+
 .wallet_coin--copper {
   --coin-light: #f2c4a0;
   --coin-face: #bc805b;

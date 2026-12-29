@@ -49,6 +49,9 @@ class Character(models.Model):
 
     Gender = CharacterGender
 
+    cp_budget = models.PositiveIntegerField("CP", default=0)
+    cp_spent = models.PositiveBigIntegerField(default=0, editable=False)
+
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=100, db_index=True)
     char_picture = models.ImageField(upload_to="characters/", blank=True, null=True)
@@ -285,6 +288,15 @@ class Character(models.Model):
         return self.get_engine()
 
     @property
+    def available_cp(self):
+        from charsheet.constants import CP_BUDGET
+
+        total = self.engine.modifier_engine.resolve_numeric_total(
+            "resource", CP_BUDGET, base_value=self.cp_budget,
+        )
+        return max(0, total - self.cp_spent)
+
+    @property
     def additional_arcane_pools(self):
         """Return separate KP stores granted by active semantic effects."""
         from charsheet.arcane_pools import arcane_pools
@@ -518,7 +530,7 @@ class CharacterItem(models.Model):
         null=True, blank=True,
     )
     magic_effect_summary = models.TextField(blank=True, default="")
-    invested_cp = models.PositiveSmallIntegerField(
+    invested_cp = models.PositiveIntegerField(
         null=True,
         blank=True,
         help_text="Optional investierte CP fuer diesen konkreten Besitz-Eintrag.",

@@ -189,6 +189,7 @@ from .passkeys import (
 from .constants import (
     ADDITIONAL_ARCANE_POWER,
     ARTIFACT_RANK,
+    CP_BUDGET,
     ATTRIBUTE_CODE_CHOICES,
     ATTRIBUTE_ORDER,
     ATTR_ST,
@@ -2092,6 +2093,8 @@ def _item_semantic_effect_toggle_partial_keys(effects) -> tuple[str, ...]:
         )
         if domain in {"spell_focus", "spell_grant"}:
             keys = ("spell_panel",)
+        elif domain == "resource" and target_key == CP_BUDGET:
+            keys = ("wallet_panel",)
         elif domain == "resource" and target_key == ARTIFACT_RANK:
             keys = ("fame_panel",)
         elif domain in {"resource", "derived_stat"} and (

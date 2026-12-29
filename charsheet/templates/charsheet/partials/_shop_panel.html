@@ -1,4 +1,5 @@
 {% load static %}
+{% with cp=character.available_cp %}
 <div class="market_overlay" id="shopOverlay" hidden>
 <section class="payday-window payday-window--large sheet-window" id="shopWindow" role="dialog" aria-modal="true" aria-labelledby="shopMarketTitle" aria-hidden="true">
   {{ shop_quality_choices|json_script:"shopQualityChoices" }}
@@ -13,6 +14,9 @@
       <h3 class="market_title" id="shopMarketTitle">Der Arkane Markt</h3>
       <p class="market_subtitle">Waren und Sch&auml;tze aus den Reichen Kreijors</p>
     </div>
+    {% if cp %}
+      <div class="market_wallet market_wallet--cp"><span>Charakterpunkte</span><strong id="shopCpBalance">{{ cp }} CP</strong></div>
+    {% endif %}
     <div class="market_wallet"><span>Dein Vermögen</span><strong id="shopHeaderBalance">{{ character.money }} KS</strong></div>
     <div class="sheet-window__actions">
       <button type="button" class="payday-window__close sheet-window__close" id="shopWindowClose" aria-label="Markt schlie&szlig;en">x</button>
@@ -51,6 +55,18 @@
                 <span class="market_tabs__icon_frame" aria-hidden="true"><svg class="market_tabs__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></span>
                 <span class="market_tabs__label">Verkaufen</span>
               </button>
+              {% if cp %}
+                <button type="button" class="market_tabs__tab" id="shop-tab-cp" role="tab" aria-selected="false"
+                        title="Magische Gegenstände" aria-label="CP – Magische Gegenstände"
+                        aria-controls="shop-panel-cp" data-tab-target="shop-panel-cp" data-shop-mode-btn="cp" tabindex="-1">
+                  <span class="market_tabs__icon_frame" aria-hidden="true">
+                    <svg class="market_tabs__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                      <path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 17v4m-2-2h4"/>
+                    </svg>
+                  </span>
+                  <span class="market_tabs__label">CP</span>
+                </button>
+              {% endif %}
             </div>
           </aside>
         </section>
@@ -153,6 +169,47 @@
               </section>
 
               {% include "charsheet/partials/_shop_sell_panel.html" %}
+              {% if cp %}
+                <section class="market_tabs__panel" id="shop-panel-cp" role="tabpanel" aria-labelledby="shop-tab-cp"
+                         data-tab-panel data-shop-mode-panel="cp" hidden>
+                  <details class="market_group" data-shop-group data-collapse-key="cp:all" open>
+                    <summary>Magische Gegenstände <span class="market_group_count"></span></summary>
+                    <table class="market_table"><tbody>
+                      {% for row in shop_cp_items %}
+                        <tr data-shop-item data-shop-mode="cp" data-shop-id="{{ row.item.pk }}"
+                            data-cp-min="{{ row.item.cpstats.cp_min|stringformat:'d' }}"
+                            {% if row.item.cpstats.cp_max %}data-cp-max="{{ row.item.cpstats.cp_max|stringformat:'d' }}"{% endif %}
+                            {% if row.item.cpstats.cp_scale or row.item.cpstats.cp_max %}
+                              data-cp-scale="{{ row.item.cpstats.cp_scale|default:1|stringformat:'d' }}"
+                            {% elif row.prices|length > 1 %}
+                              data-cp-steps="{{ row.prices|join:',' }}"
+                            {% endif %}
+                            data-shop-name="{{ row.item.name }}" data-shop-search="{{ row.item.name }} {{ row.item.description }}">
+                          <td class="shop_item_name">
+                            <button type="button" class="market_pick" data-shop-pick title="{{ row.item.description }}">{{ row.item.name }}</button>
+                          </td>
+                          <td class="shop_item_price">
+                            {% with stats=row.item.cpstats %}
+                              {% if stats.cp_scale or stats.cp_max %}
+                                {% if stats.cp_min == stats.cp_scale or stats.cp_min == 1 and not stats.cp_scale %}
+                                  {{ stats.cp_min }} CP / Stufe
+                                {% else %}
+                                  ab {{ stats.cp_min }} CP · +{{ stats.cp_scale|default:1 }} CP / Stufe
+                                {% endif %}
+                                {% if stats.cp_max %} · bis {{ stats.cp_max }} CP{% endif %}
+                              {% elif row.prices|length > 1 %}
+                                {{ row.prices|join:" / " }} CP
+                              {% else %}
+                                {{ stats.cp_min }} CP
+                              {% endif %}
+                            {% endwith %}
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody></table>
+                  </details>
+                </section>
+              {% endif %}
               <div class="market_disclosures"><span>✧ Alle Waren</span><button type="button" id="shopExpandAll">Alle &ouml;ffnen</button><button type="button" id="shopCollapseAll">Alle schlie&szlig;en</button></div>
             </div>
           </div>
@@ -162,7 +219,6 @@
             <div><span class="market_eyebrow">Handelsabschluss</span><h2 class="market_section_title" id="shopCartTitle">Deine Auswahl</h2></div><span id="shopCartCount" class="market_count">0</span>
           </div>
           <div class="market_cart" data-shop-balance="{{ character.money }}" data-buy-url="{% url 'buy_shop_cart' character.id %}" data-sell-url="{% url 'sell_shop_cart' character.id %}" data-trade-url="{% url 'trade_shop_cart' character.id %}">
-            <div class="market_columns market_columns--cart"><span>Gegenstand / Qualität</span><span>Menge</span><span>Wert</span></div>
             <div class="market_cart_scroll">
               <table class="market_cart_table">
                 <tbody id="shopCartBody">
@@ -173,8 +229,8 @@
               </table>
             </div>
             <div class="market_totals">
-              <div class="market_total_row"><span>Kaufwaren</span><span></span><span id="shopCartSubtotal">0 KS</span></div>
-              <div class="market_total_row shop_cart_discount_row">
+              <div class="market_total_row" id="shopBuyRow" hidden><span>Kaufwaren</span><span></span><span id="shopCartSubtotal">0 KS</span></div>
+              <div class="market_total_row shop_cart_discount_row" id="shopDiscountRow" hidden>
                 <label for="shopDiscountInput">Kaufrabatt</label>
                 <div class="market_percent">
                   <button type="button" class="market_percent_button" id="shopDiscountDec" aria-label="Rabatt verringern">-</button>
@@ -184,8 +240,8 @@
                 </div>
                 <span id="shopDiscountAmount">0 KS</span>
               </div>
-              <div class="market_total_row"><span>Verkaufswaren</span><span></span><span id="shopSellSubtotal">0 KS</span></div>
-              <div class="market_total_row shop_cart_resale_row">
+              <div class="market_total_row" id="shopSellRow" hidden><span>Verkaufswaren</span><span></span><span id="shopSellSubtotal">0 KS</span></div>
+              <div class="market_total_row shop_cart_resale_row" id="shopResaleRow" hidden>
                 <label for="shopResaleInput">Verkaufswert</label>
                 <div class="market_percent">
                   <button type="button" class="market_percent_button" id="shopResaleDec" aria-label="Verkaufswert verringern">-</button>
@@ -195,12 +251,15 @@
                 </div>
                 <span id="shopResaleAmount">0 KS</span>
               </div>
-              <div class="market_total_row market_balance_row">
+              <div class="market_total_row" id="shopCpRow" hidden>
+                <span>CP-Ausgaben</span><span></span><span id="shopCpTotal" aria-live="polite">0 CP</span>
+              </div>
+              <div class="market_total_row market_balance_row" id="shopBalanceRow" hidden>
                 <span>Neuer Kassenstand</span><span></span>
                 <span id="shopCartBalance">{{ character.money }} KS</span>
               </div>
               <div class="market_checkout">
-                <div class="market_balance"><span id="shopCartFinalLabel">Handelssaldo</span><strong id="shopCartFinal">0 KS</strong></div>
+                <div class="market_balance" id="shopFinalRow" hidden><span id="shopCartFinalLabel">Handelssaldo</span><strong id="shopCartFinal">0 KS</strong></div>
                 <button type="button" id="shopActionBtn" class="market_submit">Handel abschlie&szlig;en</button>
               </div>
               <p id="shopStatus" class="market_status" role="status" aria-live="polite"></p>
@@ -212,6 +271,7 @@
   </div>
 </section>
 </div>
+{% endwith %}
 
 <section class="payday-window payday-window--large sheet-window" id="shopItemWindow" aria-hidden="true">
   <div class="payday-window__titlebar sheet-window__header" id="shopItemWindowHandle">

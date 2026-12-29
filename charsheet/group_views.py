@@ -1326,6 +1326,7 @@ def game_master_screen(request, group_id: int):
                 ("wound_penalty_mod", "Wundabzüge"),
                 *RELOAD_TIME_CHOICES,
                 ("artefact_rank", "Artefaktrang"),
+                ("cp_budget", "CP"),
                 ("additional_arcane_power", "Zusätzlicher KP-Vorrat"),
                 ("skill", "Einzelne Fertigkeit"),
                 ("category", "Fertigkeitskategorie"),
