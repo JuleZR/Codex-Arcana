@@ -67,6 +67,7 @@
 /* Announcement kind colors and all editor/reader behavior belong to announcements.css. */
 .dashboard_register .dashboard_announcements { margin: 10px; }
 .dashboard_register .dashboard_announcements_scroll { padding-right: 3px; }
+.announcement_position { display: none; }
 .dashboard_register .dashboard_panel--main { grid-column: 2; grid-row: 1 / 3; gap: 0; background: transparent; }
 .dashboard_register .dashboard_main_stack { gap: 0; }
 .dashboard_register .dashboard_active_block { gap: 0; }
@@ -258,15 +259,27 @@
     padding-right: 0;
     overflow: auto;
     overscroll-behavior: contain auto;
-    scroll-snap-type: x proximity;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .dashboard_register .dashboard_announcements_scroll:has(> .announcement + .announcement) {
+    padding-inline: clamp(26px, 9%, 42px);
   }
   .dashboard_register .dashboard_announcements_scroll > .announcement {
-    flex: 0 0 min(90%, 360px);
+    box-sizing: border-box;
+    flex: 0 0 100%;
     min-width: 0;
     margin-bottom: 0;
-    scroll-snap-align: start;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
   }
-  .dashboard_register .dashboard_announcements_scroll > .announcement:only-child { flex-basis: 100%; }
+  .dashboard_register .announcement_position:not(:empty) {
+    display: block;
+    align-self: center;
+    color: var(--register-ink);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
   .dashboard_register .dashboard_main_stack { flex: none; }
   .dashboard_register .dashboard_panel_header { padding: 14px; gap: 10px; }
   .dashboard_register .dashboard_register_toolbar { padding: 10px 12px; }

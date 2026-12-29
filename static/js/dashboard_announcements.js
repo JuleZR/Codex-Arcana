@@ -28,32 +28,49 @@ if (reader) {
       closeReader();
     }
   });
-  const header = reader.querySelector('header');
+  enableDialogDrag(reader);
+}
+
+if (editor) enableDialogDrag(editor, window.matchMedia('(max-width: 840px)'));
+
+function resetDialogPosition(dialog) {
+  dialog.style.removeProperty('left');
+  dialog.style.removeProperty('top');
+  dialog.style.removeProperty('margin');
+}
+
+function enableDialogDrag(dialog, disabledOn) {
+  const header = dialog.querySelector('header');
   let drag;
-  const moveReader = (left, top) => {
-    reader.style.margin = '0';
-    reader.style.left = `${Math.max(12, Math.min(left, window.innerWidth - reader.offsetWidth - 12))}px`;
-    reader.style.top = `${Math.max(12, Math.min(top, window.innerHeight - reader.offsetHeight - 12))}px`;
+  const moveDialog = (left, top) => {
+    dialog.style.margin = '0';
+    dialog.style.left = `${Math.max(12, Math.min(left, window.innerWidth - dialog.offsetWidth - 12))}px`;
+    dialog.style.top = `${Math.max(12, Math.min(top, window.innerHeight - dialog.offsetHeight - 12))}px`;
   };
   header.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.target.closest('button')) return;
-    const rect = reader.getBoundingClientRect();
+    if (disabledOn?.matches || event.button !== 0 || event.target.closest('button')) return;
+    const rect = dialog.getBoundingClientRect();
     drag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
     header.setPointerCapture(event.pointerId);
-    moveReader(rect.left, rect.top);
+    moveDialog(rect.left, rect.top);
     event.preventDefault();
   });
   header.addEventListener('pointermove', (event) => {
-    if (drag) moveReader(event.clientX - drag.x, event.clientY - drag.y);
+    if (drag) moveDialog(event.clientX - drag.x, event.clientY - drag.y);
   });
   header.addEventListener('lostpointercapture', () => { drag = null; });
   header.addEventListener('pointerup', (event) => {
     if (header.hasPointerCapture(event.pointerId)) header.releasePointerCapture(event.pointerId);
   });
   window.addEventListener('resize', () => {
-    if (!reader.open) return;
-    const rect = reader.getBoundingClientRect();
-    moveReader(rect.left, rect.top);
+    if (!dialog.open || !dialog.style.left) return;
+    if (disabledOn?.matches) {
+      drag = null;
+      resetDialogPosition(dialog);
+      return;
+    }
+    const rect = dialog.getBoundingClientRect();
+    moveDialog(rect.left, rect.top);
   });
 }
 
@@ -64,6 +81,12 @@ region?.querySelectorAll('[data-announcement]').forEach((toast) => {
   // Preserve safe Markdown formatting, including bold titles, when collapsed.
   preview.replaceChildren(...body.cloneNode(true).childNodes);
   const toggle = toast.querySelector('[data-announcement-toggle]');
+  const updateToggle = () => {
+    toggle.hidden = preview.scrollHeight <= preview.clientHeight
+      && preview.scrollWidth <= preview.clientWidth;
+  };
+  new ResizeObserver(updateToggle).observe(preview);
+  document.fonts.ready.then(updateToggle);
   toggle.setAttribute('aria-controls', reader.id);
   toggle.setAttribute('aria-haspopup', 'dialog');
   toggle.addEventListener('click', () => {
@@ -77,13 +100,33 @@ region?.querySelectorAll('[data-announcement]').forEach((toast) => {
     reader.querySelector('#announcement-reader-title').textContent =
       body.querySelector('h1, h2, h3, h4, h5, h6')?.textContent.trim() || 'Nachricht';
     reader.querySelector('.announcement_reader_body').replaceChildren(...body.cloneNode(true).childNodes, readerDate);
-    reader.style.removeProperty('left');
-    reader.style.removeProperty('top');
-    reader.style.removeProperty('margin');
+    resetDialogPosition(reader);
     if (!reader.open) reader.show();
     reader.querySelector('button').focus();
   });
 });
+
+const strip = region?.querySelector('.dashboard_announcements_scroll');
+if (strip && strip.childElementCount > 1) {
+  const position = document.createElement('span');
+  position.className = 'announcement_position';
+  position.setAttribute('role', 'status');
+  strip.after(position);
+
+  function updatePosition() {
+    const count = strip.childElementCount;
+    const range = strip.scrollWidth - strip.clientWidth;
+    const progress = range > 0 ? Math.min(1, Math.max(0, strip.scrollLeft / range)) : 0;
+    const current = 1 + Math.round(progress * (count - 1));
+    const label = count > 1 ? `Mitteilung ${current} von ${count}` : '';
+    if (position.textContent !== label) position.textContent = label;
+  }
+
+  strip.addEventListener('scroll', updatePosition, { passive: true });
+  new ResizeObserver(updatePosition).observe(strip);
+  new MutationObserver(updatePosition).observe(strip, { childList: true });
+  updatePosition();
+}
 
 // Expire locally too, without polling the server or keeping a timer per toast.
 let expiryTimer;
@@ -113,6 +156,7 @@ function openAnnouncementEditor(editButton = null) {
   if (editButton) {
     const toast = editButton.closest('[data-announcement]');
     form.elements.kind.value = editButton.dataset.kind;
+    form.elements.urgency.value = editButton.dataset.urgency;
     form.elements.sort_order.value = toast.dataset.sortOrder;
     form.elements.text.value = toast.querySelector('[data-announcement-source]').textContent;
     if (toast.dataset.expires) {
@@ -122,6 +166,7 @@ function openAnnouncementEditor(editButton = null) {
     }
   }
   updatePreview();
+  resetDialogPosition(editor);
   editor.showModal();
 }
 
@@ -131,12 +176,111 @@ region?.querySelectorAll('[data-edit-announcement]').forEach((button) => {
 });
 editor?.querySelector('[data-announcement-close]')?.addEventListener('click', () => editor.close());
 
+// Keep the native selects as the form values, including reset and edit defaults.
+function setupChoice(select) {
+  const field = select.parentElement;
+  const label = select.labels[0];
+  const button = document.createElement('button');
+  const list = document.createElement('span');
+  button.type = 'button';
+  button.className = 'announcement_trigger';
+  button.id = label.htmlFor = select.id + '-trigger';
+  list.id = select.id + '-list';
+  list.className = 'announcement_options';
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', label.textContent);
+  button.setAttribute('aria-haspopup', 'listbox');
+  button.setAttribute('aria-controls', list.id);
+  select.hidden = true;
+  field.append(button, list);
+
+  function close() {
+    list.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+  }
+  function open() {
+    list.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    list.children[select.selectedIndex].focus();
+  }
+  function choose(index) {
+    select.selectedIndex = index;
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    close();
+    button.focus();
+  }
+  for (const option of select.options) {
+    const item = document.createElement('span');
+    item.setAttribute('role', 'option');
+    item.tabIndex = -1;
+    const icon = field.querySelector('svg').cloneNode(true);
+    if (select.name === 'kind') {
+      icon.querySelector('use').setAttribute('href', '#announcement-icon-' + option.value);
+    } else {
+      item.className = 'announcement--' + option.value;
+    }
+    item.append(icon, option.text);
+    item.addEventListener('click', () => choose(option.index));
+    list.append(item);
+  }
+  close();
+  button.addEventListener('mousedown', (event) => {
+    if (!list.hidden) event.preventDefault();
+  });
+  button.addEventListener('click', () => list.hidden ? open() : close());
+  document.addEventListener('pointerdown', (event) => {
+    if (!list.hidden && !field.contains(event.target)) close();
+  });
+  field.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !field.contains(event.relatedTarget)) close();
+  });
+  field.addEventListener('keydown', (event) => {
+    const index = Array.prototype.indexOf.call(list.children, event.target);
+    if (list.hidden && !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    const last = list.childElementCount - 1;
+    switch (event.key) {
+      case 'Escape': close(); button.focus(); break;
+      case 'Enter':
+      case ' ':
+        if (index < 0) return;
+        choose(index);
+        break;
+      case 'Home': list.firstElementChild.focus(); break;
+      case 'End': list.lastElementChild.focus(); break;
+      case 'ArrowDown':
+      case 'ArrowUp':
+        if (index < 0) open();
+        else {
+          const next = index + (event.key === 'ArrowDown' ? 1 : -1);
+          list.children[Math.max(0, Math.min(last, next))].focus();
+        }
+        break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  editor.addEventListener('close', close);
+  return () => {
+    const text = select.selectedOptions[0].text;
+    button.textContent = text;
+    button.setAttribute('aria-label', label.textContent + ' – ' + text);
+    for (const option of select.options) {
+      list.children[option.index].setAttribute('aria-selected', String(option.selected));
+    }
+  };
+}
+const choices = Array.from(editor?.querySelectorAll('.announcement_choice select') || [], setupChoice);
+
 function updatePreview() {
   const live = editor.querySelector('[data-announcement-live]');
-  live.className = `announcement announcement_live announcement--${form.elements.kind.value}`;
-  const icons = { update: '🆕', warning: '⚠️', critical: '🚨' };
-  live.innerHTML = `<span class="announcement_kind" aria-hidden="true">${icons[form.elements.kind.value]}</span>`
-    + renderJournalMarkdown(form.elements.text.value);
+  const urgency = `announcement--${form.elements.urgency.value}`;
+  editor.querySelector('.announcement_settings').className = `announcement_settings ${urgency}`;
+  live.className = `announcement announcement_live ${urgency}`;
+  choices.forEach((sync) => sync());
+  editor.querySelectorAll('.announcement_choice > .announcement_kind use, .announcement_live use').forEach((icon) => {
+    icon.setAttribute('href', `#announcement-icon-${form.elements.kind.value}`);
+  });
+  live.querySelector('[data-live-text]').innerHTML = renderJournalMarkdown(form.elements.text.value);
 }
 form?.addEventListener('input', updatePreview);
 

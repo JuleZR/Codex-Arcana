@@ -5,11 +5,26 @@ from django.utils import timezone
 
 class DashboardAnnouncement(models.Model):
     class Kind(models.TextChoices):
+        GENERAL = "general", "Allgemeine Mitteilung"
+        INFO = "info", "Information"
         UPDATE = "update", "Update"
+        MAINTENANCE = "maintenance", "Wartungsarbeiten"
         WARNING = "warning", "Warnung"
+        INCIDENT = "incident", "Störung"
+        SECURITY = "security", "Sicherheit"
+        ANNOUNCEMENT = "announcement", "Ankündigung"
+
+    class Urgency(models.TextChoices):
+        LOW = "low", "Niedrig"
+        NORMAL = "normal", "Normal"
+        ELEVATED = "elevated", "Erhöht"
+        HIGH = "high", "Hoch"
         CRITICAL = "critical", "Kritisch"
 
-    kind = models.CharField(max_length=8, choices=Kind.choices)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    urgency = models.CharField(
+        max_length=8, choices=Urgency.choices, default=Urgency.NORMAL
+    )
     text = models.TextField(max_length=20000)
     created_at = models.DateTimeField(auto_now_add=True)
     sort_order = models.IntegerField(default=0)
@@ -28,15 +43,13 @@ class DashboardAnnouncement(models.Model):
                 default=Value(1),
                 output_field=IntegerField(),
             ),
+            "sort_order",
             Case(
-                When(sort_order=-1, then=Value(0)),
-                default=models.F("sort_order"),
-                output_field=IntegerField(),
-            ),
-            Case(
-                When(sort_order=-1, kind=cls.Kind.CRITICAL, then=Value(0)),
-                When(sort_order=-1, kind=cls.Kind.WARNING, then=Value(1)),
-                default=Value(2),
+                *(
+                    When(urgency=level, then=Value(rank))
+                    for rank, level in enumerate(reversed(cls.Urgency.values))
+                ),
+                default=Value(5),
                 output_field=IntegerField(),
             ),
             "-created_at",

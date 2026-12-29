@@ -13,7 +13,7 @@ class AnnouncementForm(forms.ModelForm):
 
     class Meta:
         model = DashboardAnnouncement
-        fields = ["kind", "text", "expires_at", "sort_order"]
+        fields = ["kind", "urgency", "text", "expires_at", "sort_order"]
 
     def clean_sort_order(self):
         value = self.cleaned_data["sort_order"]
