@@ -4006,10 +4006,7 @@ def build_character_item_card_context(
         "display": display,
         "title": display.name,
         "homebrew": character_item.effective_homebrew,
-        "purchase_cp": (
-            character_item.invested_cp if character_item.purchased_with_cp
-            else None
-        ),
+        "purchase_cp": character_item.purchase_cp,
         "item_type_label": display.item_type,
         "quality_label": quality_label,
         "subtitle": _item_type_quality_subtitle(

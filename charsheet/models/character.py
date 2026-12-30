@@ -755,6 +755,10 @@ class CharacterItem(models.Model):
         )
 
     @property
+    def purchase_cp(self):
+        return self.invested_cp if self.purchased_with_cp else None
+
+    @property
     def effective_homebrew(self):
         if self.homebrew_override is None:
             return self.item.homebrew

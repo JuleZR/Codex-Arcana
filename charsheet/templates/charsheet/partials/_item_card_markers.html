@@ -1,0 +1,17 @@
+{% if homebrew or purchase_cp %}
+  {% if embedded %}<template data-item-card-template>{% endif %}
+  {% if homebrew %}
+    <div class="floating-tooltip-card__homebrew">
+      <span class="wallet_coin wallet_coin--homebrew" aria-hidden="true"></span>
+      <span>Sonderanfertigung</span>
+    </div>
+  {% endif %}
+  {% if purchase_cp %}
+    <div class="floating-tooltip-card__cp">
+      <span class="wallet_coin wallet_coin--cp" aria-hidden="true"></span>
+      <span>Geburtsrecht</span>
+      <strong>{{ purchase_cp }} CP</strong>
+    </div>
+  {% endif %}
+  {% if embedded %}</template>{% endif %}
+{% endif %}
