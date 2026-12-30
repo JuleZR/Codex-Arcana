@@ -1224,6 +1224,7 @@ class CreatureSourceBinding(models.Model):
     class TriggerType(models.TextChoices):
         ITEM = "item", "Item"
         TECHNIQUE = "technique", "Technique"
+        TRAIT = "trait", "Trait"
 
     class SelectionMode(models.TextChoices):
         FIXED = "fixed", "Feste Kreatur"
@@ -1271,6 +1272,13 @@ class CreatureSourceBinding(models.Model):
         blank=True,
         null=True,
     )
+    trait_trigger = models.ForeignKey(
+        "charsheet.Trait",
+        on_delete=models.CASCADE,
+        related_name="creature_source_bindings",
+        blank=True,
+        null=True,
+    )
     technique_trigger = models.ForeignKey(
         "charsheet.Technique",
         on_delete=models.CASCADE,
@@ -1284,7 +1292,10 @@ class CreatureSourceBinding(models.Model):
         on_delete=models.PROTECT,
         related_name="creature_source_bindings",
         default=default_quality_pk,
-        help_text="Quality used when this binding is triggered by a technique. Item-triggered creatures use the owned item's quality.",
+        help_text=(
+            "Qualität bei Technik- und Trait-Auslösern. Bei Items "
+            "gilt die Qualität des jeweiligen Gegenstands."
+        ),
     )
     active = models.BooleanField(default=True)
     note = models.TextField(blank=True, default="")
@@ -1301,6 +1312,11 @@ class CreatureSourceBinding(models.Model):
                 fields=["creature", "technique_trigger"],
                 condition=models.Q(technique_trigger__isnull=False),
                 name="uniq_creature_source_technique_binding",
+            ),
+            models.UniqueConstraint(
+                fields=["creature", "trait_trigger"],
+                condition=models.Q(trait_trigger__isnull=False),
+                name="uniq_creature_source_trait_binding",
             ),
         ]
 
@@ -1354,6 +1370,11 @@ class CreatureSourceBinding(models.Model):
             return self.item_trigger.name
         if self.trigger_type == self.TriggerType.TECHNIQUE and self.technique_trigger_id:
             return self.technique_trigger.name
+        if (
+            self.trigger_type == self.TriggerType.TRAIT
+            and self.trait_trigger_id
+        ):
+            return self.trait_trigger.name
         return self.get_trigger_type_display()
 
     def clean(self):
@@ -1368,6 +1389,15 @@ class CreatureSourceBinding(models.Model):
                 raise ValidationError({"technique_trigger": "Technik-Trigger ist erforderlich."})
             if self.item_trigger_id:
                 raise ValidationError({"item_trigger": "Bei Technik-Trigger leer lassen."})
+        if self.trigger_type == self.TriggerType.TRAIT:
+            if not self.trait_trigger_id and self.trait_trigger is None:
+                raise ValidationError({"trait_trigger": "Trait fehlt."})
+            if self.item_trigger_id or self.technique_trigger_id:
+                raise ValidationError(
+                    "Bei Trait-Auslöser Item und Technik leer lassen."
+                )
+        elif self.trait_trigger_id:
+            raise ValidationError({"trait_trigger": "Trait leer lassen."})
         if self.selection_mode == self.SelectionMode.FIXED and not self.creature_id:
             raise ValidationError({"creature": "Für eine feste Bindung ist eine Kreatur erforderlich."})
         if self.selection_mode != self.SelectionMode.CHARACTER_CHOICE:

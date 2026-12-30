@@ -2948,7 +2948,10 @@ def sync_character_creatures(character) -> list[CharacterCreature]:
             Q(creature__isnull=False)
             | Q(selection_mode=CreatureSourceBinding.SelectionMode.CHARACTER_CHOICE)
         )
-        .select_related("creature", "creature__quality", "quality", "item_trigger", "technique_trigger")
+        .select_related(
+            "creature", "creature__quality", "quality", "item_trigger",
+            "technique_trigger", "trait_trigger",
+        )
         .prefetch_related(
             "creature__attacks",
             "creature__skills__skill",
@@ -2988,6 +2991,21 @@ def sync_character_creatures(character) -> list[CharacterCreature]:
                         "quality": character_item.quality,
                         "creature": binding.creature,
                     })
+        elif binding.trigger_type == CreatureSourceBinding.TriggerType.TRAIT:
+            if (
+                binding.trait_trigger_id
+                and engine.effective_trait_level(binding.trait_trigger) > 0
+            ):
+                fixed = CreatureSourceBinding.SelectionMode.FIXED
+                source_rows.append({
+                    "source_character_item": None,
+                    "source_character_technique": None,
+                    "quality": binding.quality,
+                    "creature": (
+                        binding.creature
+                        if binding.selection_mode == fixed else None
+                    ),
+                })
         elif binding.trigger_type == CreatureSourceBinding.TriggerType.TECHNIQUE:
             if binding.technique_trigger_id in active_technique_ids:
                 source_technique = techniques_by_technique_id.get(binding.technique_trigger_id)
@@ -3192,6 +3210,7 @@ def sync_character_creatures(character) -> list[CharacterCreature]:
             "source_binding__quality",
             "source_binding__item_trigger",
             "source_binding__technique_trigger",
+            "source_binding__trait_trigger",
             "source_character_item",
             "source_character_item__quality",
             "source_character_technique",

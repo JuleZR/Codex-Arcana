@@ -78,6 +78,7 @@ class Character(models.Model):
     overall_experience = models.PositiveIntegerField(default=0)
     current_experience = models.PositiveIntegerField(default=0)
     used_experience = models.PositiveIntegerField(default=0)
+    experience_effect_uses = models.JSONField(default=dict, editable=False)
 
     current_stun_damage = models.PositiveIntegerField(default=0)
     current_lethal_damage = models.PositiveIntegerField(default=0)

@@ -7058,7 +7058,10 @@ def choose_technique_creature(request, character_id: int, binding_id: int):
     """Materialize the one character-owned creature chosen by a creature source binding."""
     character = _owned_character_or_404(request, character_id)
     binding = get_object_or_404(
-        CreatureSourceBinding.objects.select_related("item_trigger", "technique_trigger", "creature", "quality"),
+        CreatureSourceBinding.objects.select_related(
+            "item_trigger", "technique_trigger", "trait_trigger",
+            "creature", "quality",
+        ),
         pk=binding_id,
         active=True,
         selection_mode=CreatureSourceBinding.SelectionMode.CHARACTER_CHOICE,
@@ -7076,6 +7079,14 @@ def choose_technique_creature(request, character_id: int, binding_id: int):
             stored=False,
         )
         source_quality = source_item.quality
+    if binding.trigger_type == CreatureSourceBinding.TriggerType.TRAIT:
+        engine = character.get_engine(refresh=True)
+        if (
+            not binding.trait_trigger_id
+            or engine.effective_trait_level(binding.trait_trigger) <= 0
+        ):
+            messages.error(request, "Diese Kreaturenwahl ist nicht verfügbar.")
+            return redirect("character_sheet", character_id=character.pk)
     if binding.trigger_type == CreatureSourceBinding.TriggerType.TECHNIQUE:
         technique_state = character.get_engine(refresh=True).technique_state(
             binding.technique_trigger
@@ -9128,9 +9139,13 @@ def adjust_money(request, character_id: int):
 
 @login_required
 @require_POST
+@transaction.atomic
 def adjust_experience(request, character_id: int):
     """Apply an experience delta, optionally only to current experience."""
-    character = _owned_character_or_404(request, character_id)
+    character = get_object_or_404(
+        Character.objects.select_for_update().select_related("race"),
+        pk=character_id, owner=request.user,
+    )
     if character.is_npc:
         if _is_partial_request(request):
             return _experience_partials_response(request, character)
@@ -9152,10 +9167,15 @@ def adjust_experience(request, character_id: int):
         delta = -delta
 
     if delta:
+        update_fields = ["current_experience"]
+        if delta > 0 and not current_only:
+            delta = character.engine.modifier_engine.resolve_experience_gain(
+                delta, character.experience_effect_uses,
+            )
+            update_fields.append("experience_effect_uses")
         character.current_experience = max(
             0, character.current_experience + delta,
         )
-        update_fields = ["current_experience"]
         if not current_only:
             character.overall_experience = max(
                 0, character.overall_experience + delta,

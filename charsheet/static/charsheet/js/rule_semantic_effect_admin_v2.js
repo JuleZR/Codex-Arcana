@@ -137,6 +137,8 @@
     }
     var allowed = area.value === "skill_exclusion"
       ? ["exclude_both", "exclude_learning", "exclude_use"]
+      : area.value === "experience_gain"
+      ? ["flat_add", "multiply"]
       : area.value === "rule_flag"
       ? ["", "set_flag", "unset_flag"]
       : area.value === "school_level"
@@ -160,6 +162,9 @@
     if (area.value === "skill_exclusion" && !operator.value) {
       operator.value = "exclude_both";
     }
+    if (area.value === "experience_gain" && !operator.value) {
+      operator.value = "flat_add";
+    }
   }
 
   function syncScaling(root) {
@@ -169,6 +174,7 @@
       return;
     }
     var allowedByArea = {
+      experience_gain: [""],
       skill_exclusion: [""],
       maneuver_attribute: [""],
       rule_flag: [""],
@@ -231,7 +237,8 @@
       || fieldHasValue(root, "applies_outside_combat");
     var hasText = fieldHasValue(root, "notes") || fieldHasValue(root, "rules_text");
 
-    setRowVisible(root, "simple_target", !isChoiceBinding && !isMultiSkill && !["spell_focus", "bonus_spell", "wound_penalty_mod"].includes(area.value));
+    setRowVisible(root, "simple_target", !isChoiceBinding && !isMultiSkill && !["spell_focus", "bonus_spell", "wound_penalty_mod", "experience_gain"].includes(area.value));
+    setRowVisible(root, "experience_gain_limit", area.value === "experience_gain");
     setRowVisible(root, "target_schools", area.value === "spell_focus");
     setRowVisible(root, "target_aspects", area.value === "spell_focus");
     setFilteredSelectRowVisible(root, "simple_weapon_skills", hasWeaponSkillFilter);

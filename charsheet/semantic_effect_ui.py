@@ -50,6 +50,7 @@ SEMANTIC_EFFECT_AREA_GROUPS = (
         "bonus_spell",
         "spell_focus", "daemonic_power", "disallow_schools",
     )),
+    ("Sonderform", ("experience_gain",)),
     ("Regeln & Sonderlogik", ("rule_flag",)),
 )
 

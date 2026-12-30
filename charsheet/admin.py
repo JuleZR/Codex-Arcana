@@ -3713,6 +3713,8 @@ class CreatureCardTechniqueBindingInlineFormSet(BaseInlineFormSet):
 class CreatureCardTechniqueBindingInlineForm(forms.ModelForm):
     """Validate technique inline rows as technique-triggered creature source bindings."""
 
+    binding_type = CreatureSourceBinding.TriggerType.TECHNIQUE
+
     class Meta:
         model = CreatureSourceBinding
         fields = (
@@ -3732,7 +3734,7 @@ class CreatureCardTechniqueBindingInlineForm(forms.ModelForm):
         self.fields["creature"].required = False
 
     def _post_clean(self):
-        self.instance.trigger_type = CreatureSourceBinding.TriggerType.TECHNIQUE
+        self.instance.trigger_type = self.binding_type
         self.instance.item_trigger = None
         super()._post_clean()
 
@@ -3783,6 +3785,20 @@ class CreatureCardTechniqueBindingInline(admin.TabularInline):
     autocomplete_fields = ("creature", "creature_type_filter")
     verbose_name = "Creature Source Binding"
     verbose_name_plural = "Creature Source Bindings"
+
+
+class CreatureCardTraitBindingInlineForm(
+    CreatureCardTechniqueBindingInlineForm
+):
+    binding_type = CreatureSourceBinding.TriggerType.TRAIT
+
+
+class CreatureCardTraitBindingInline(CreatureCardTechniqueBindingInline):
+    fk_name = "trait_trigger"
+    form = CreatureCardTraitBindingInlineForm
+    formset = BaseInlineFormSet
+    verbose_name = "Kreaturenkarte"
+    verbose_name_plural = "Kreaturenkarten"
 
 
 class CharacterTraitInline(admin.TabularInline):
@@ -4001,6 +4017,7 @@ class RuleSemanticEffectAdminForm(
 
     EFFECT_AREA_CHOICES = (
         ("bonus_spell", "Zusatzzauber"),
+        ("experience_gain", "EP"),
         ("spell_focus", "Fokus"),
         ("school_level", "Erlernte Schulstufen"),
         ("school_level_grant", "Schulstufen"),
@@ -4099,6 +4116,10 @@ class RuleSemanticEffectAdminForm(
     )
     simple_target = forms.ChoiceField(label="Was genau?", choices=(), required=False)
     simple_operator = forms.ChoiceField(label="Rechenart", choices=OPERATION_CHOICES, required=False)
+    experience_gain_limit = forms.IntegerField(
+        label="Anzahl der EP-Vergaben", min_value=1, required=False,
+        help_text="Beispiel: +2 EP bei den nächsten 50 Vergaben.",
+    )
     simple_value = forms.CharField(label="Zahl", required=False)
     simple_weapon_category_filter = forms.ChoiceField(
         label="Waffenfilter",
@@ -4324,7 +4345,12 @@ class RuleSemanticEffectAdminForm(
             "include_unlearned_schools"
         ):
             area = "school_level_grant"
-        if target_domain == "derived_stat" and target_key == WOUND_PENALTY_MOD:
+        if target_domain == "resource" and target_key == "experience_gain":
+            self.initial["effect_area"] = "experience_gain"
+            self.initial["experience_gain_limit"] = metadata.get(
+                "experience_gain_limit",
+            )
+        elif target_domain == "derived_stat" and target_key == WOUND_PENALTY_MOD:
             self.initial.setdefault("effect_area", WOUND_PENALTY_MOD)
         elif (target_domain == "rule_flag"
               and target_key.startswith("maneuver_attribute:")):
@@ -4490,7 +4516,7 @@ class RuleSemanticEffectAdminForm(
         elif "target_schools" in self.fields:
             cleaned_data["target_schools"] = School.objects.none()
             cleaned_data["target_aspects"] = Aspect.objects.none()
-        if area in {"bonus_spell", WOUND_PENALTY_MOD}:
+        if area in {"bonus_spell", "experience_gain", WOUND_PENALTY_MOD}:
             for name in ("target_choice_definition",
                          "target_race_choice_definition"):
                 if name in self.fields:
@@ -4615,6 +4641,20 @@ class RuleSemanticEffectAdminForm(
                         self.add_error("simple_value", "Zusätzliche Wundstufen müssen eine positive ganze Zahl sein.")
 
         scale_source = cleaned_data.get("simple_scaling") or ""
+        if area == "experience_gain":
+            scale_source = ""
+            if operator not in {"flat_add", "multiply"}:
+                self.add_error("simple_operator", "Bitte + oder * wählen.")
+            elif "simple_value" not in self.errors:
+                amount = float(cleaned_data.get("value") or 0)
+                if amount <= 0 or (
+                    operator == "flat_add" and not amount.is_integer()
+                ):
+                    self.add_error(
+                        "simple_value",
+                        "Bitte positive ganze EP oder einen positiven "
+                        "Faktor eintragen.",
+                    )
         if scale_source:
             divisor = cleaned_data.get("simple_scale_divisor") or 1
             cleaned_data["mode"] = "scaled"
@@ -4653,6 +4693,15 @@ class RuleSemanticEffectAdminForm(
                 condition_set[field_name] = True
         cleaned_data["condition_set"] = condition_set
         metadata = dict(cleaned_data.get("metadata") or {})
+        if area == "experience_gain":
+            limit = cleaned_data.get("experience_gain_limit")
+            if limit is None and "experience_gain_limit" not in self.errors:
+                self.add_error(
+                    "experience_gain_limit", "Bitte die Anzahl eintragen.",
+                )
+            metadata["experience_gain_limit"] = limit
+        else:
+            metadata.pop("experience_gain_limit", None)
         if exclusion:
             metadata["content_exclusion"] = exclusion
         else:
@@ -4724,6 +4773,8 @@ class RuleSemanticEffectAdminForm(
         return cleaned_data
 
     def _simple_target(self, area, simple_target) -> tuple[str, str]:
+        if area == "experience_gain":
+            return "resource", "experience_gain"
         if area == WOUND_PENALTY_MOD:
             return "derived_stat", WOUND_PENALTY_MOD
         if area == "maneuver_attribute" and str(simple_target).startswith(
@@ -5881,6 +5932,7 @@ class TraitSemanticEffectInline(admin.StackedInline):
                     ),
                     "simple_weapon_type_contains_filter",
                     ("simple_operator", "simple_value"),
+                    "experience_gain_limit",
                     "calculation_contributions",
                     "contribution_operation",
                     "target_choice_definition",
@@ -5964,6 +6016,7 @@ class RaceSemanticEffectInline(admin.StackedInline):
                     ),
                     "simple_weapon_type_contains_filter",
                     ("simple_operator", "simple_value"),
+                    "experience_gain_limit",
                     "calculation_contributions",
                     "contribution_operation",
                     "target_race_choice_definition",
@@ -6014,6 +6067,7 @@ RULE_SEMANTIC_EFFECT_FIELDSETS = (
                 ),
                 "simple_weapon_type_contains_filter",
                 ("simple_operator", "simple_value"),
+                "experience_gain_limit",
                 "calculation_contributions",
                 "contribution_operation",
                 "target_skills",
@@ -8978,6 +9032,7 @@ class TraitAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
         TraitExcludedByInline,
         TraitChoiceDefinitionInline,
         TraitSemanticEffectInline,
+        CreatureCardTraitBindingInline,
         TraitCharacterInline,
     )
     readonly_fields = ("rule_support_level", "semantic_modifier_preview", "semantic_editing_path", "build_rule_preview")
@@ -10465,7 +10520,10 @@ class CreatureSourceBindingAdmin(admin.ModelAdmin):
         "use_creature_overlay",
         "active",
     )
-    search_fields = ("creature__name", "item_trigger__name", "technique_trigger__name", "note")
+    search_fields = (
+        "creature__name", "item_trigger__name", "technique_trigger__name",
+        "trait_trigger__name", "note",
+    )
     list_filter = (
         "trigger_type",
         "quality",
@@ -10473,7 +10531,10 @@ class CreatureSourceBindingAdmin(admin.ModelAdmin):
         "use_creature_overlay",
         "creature_type_filter",
     )
-    autocomplete_fields = ("creature", "creature_type_filter", "item_trigger", "technique_trigger")
+    autocomplete_fields = (
+        "creature", "creature_type_filter", "item_trigger",
+        "technique_trigger", "trait_trigger",
+    )
 
 
 @admin.register(CreatureType)
@@ -11054,7 +11115,8 @@ class CharacterCreatureAdmin(admin.ModelAdmin):
         "creature__name",
         "creature__slug",
         "source_binding__item_trigger__name",
-        "source_binding__technique_trigger__name"
+        "source_binding__technique_trigger__name",
+        "source_binding__trait_trigger__name",
         )
     list_filter = ("active", "quality", "creature__size_class", "source_binding__trigger_type")
     autocomplete_fields = ("owner", "creature", "source_binding", "source_character_item", "source_character_technique")

@@ -1321,6 +1321,15 @@ class ModifierEngine:
         """Resolve resource modifiers for one resource key."""
         return self.resolve_numeric_total(TargetDomain.RESOURCE, resource_key, context=context)
 
+    def resolve_experience_gain(self, amount: int, uses: dict[str, int]) -> int:
+        """Consume one use per applicable effect on a positive award."""
+        if amount <= 0:
+            return amount
+        return self._migrated_numeric_total(
+            TargetDomain.RESOURCE, "experience_gain",
+            initial_value=amount, experience_uses=uses,
+        )
+
     def resolve_separate_stores(self, target_domain, target_key):
         """Resolve each granting effect independently with normal rule math."""
         stores = []
@@ -1794,6 +1803,7 @@ class ModifierEngine:
         additional_target_keys: tuple[str, ...] = (),
         initial_value: int = 0,
         contribution_key: str | None = None,
+        experience_uses: dict[str, int] | None = None,
     ) -> int:
         """Resolve one numeric target from migrated typed modifiers."""
         skill = (
@@ -1868,6 +1878,13 @@ class ModifierEngine:
             resolved_value = self._resolve_numeric_modifier(modifier)
             if resolved_value is None:
                 continue
+
+            if experience_uses is not None:
+                key = modifier.metadata.get("semantic_effect_key")
+                limit = modifier.metadata.get("experience_gain_limit", 0)
+                if not key or experience_uses.get(key, 0) >= limit:
+                    continue
+                experience_uses[key] = experience_uses.get(key, 0) + 1
 
             if modifier.operator == ModifierOperator.OVERRIDE:
                 resolved_total = int(resolved_value)
