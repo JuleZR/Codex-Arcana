@@ -530,6 +530,7 @@ class CharacterItem(models.Model):
         null=True, blank=True,
     )
     magic_effect_summary = models.TextField(blank=True, default="")
+    purchased_with_cp = models.BooleanField(default=False, editable=False)
     invested_cp = models.PositiveIntegerField(
         null=True,
         blank=True,
@@ -537,6 +538,7 @@ class CharacterItem(models.Model):
     )
     name_override = models.CharField(max_length=200, blank=True, default="")
     price_override = models.IntegerField(null=True, blank=True)
+    homebrew_override = models.BooleanField(null=True, blank=True)
     base_values_are_size_adjusted_override = models.BooleanField(
         null=True, blank=True,
     )
@@ -751,6 +753,16 @@ class CharacterItem(models.Model):
             breaks_at=self.own_inventory_breaks_at,
             breaks_at_kg=self.own_inventory_breaks_at_kg,
         )
+
+    @property
+    def effective_homebrew(self):
+        if self.homebrew_override is None:
+            return self.item.homebrew
+        return self.homebrew_override
+
+    @effective_homebrew.setter
+    def effective_homebrew(self, value):
+        self.homebrew_override = value if value != self.item.homebrew else None
 
     @property
     def effective_item_type(self):

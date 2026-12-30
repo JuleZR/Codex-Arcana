@@ -1026,6 +1026,7 @@ function buildTooltipCardSections(markup, { includeExtraSections = true } = {}) 
 }
 
 function buildTooltipCardMarkup({
+  itemTarget,
   title,
   subtitle,
   image,
@@ -1038,6 +1039,8 @@ function buildTooltipCardMarkup({
   headerImage = false,
   radarMarkup = "",
 }) {
+  const markers = itemTarget?.querySelector("template[data-item-card-template]")
+    ?.content.querySelectorAll(".floating-tooltip-card__homebrew, .floating-tooltip-card__cp");
   let { leadHtml, extraHtml } = buildTooltipCardSections(bodyMarkup, { includeExtraSections });
   const hasExplicitPowerSections = Boolean(effectMarkup || weaknessMarkup);
   if (hasExplicitPowerSections) {
@@ -1097,6 +1100,7 @@ function buildTooltipCardMarkup({
         <button type="button" class="floating-tooltip-card__close" data-tooltip-card-close aria-label="Details schließen">x</button>
       </div>
       ${contentHtml}
+      ${Array.from(markers || [], marker => marker.outerHTML).join("")}
       ${(extraHtml || radarMarkup) ? `<section class="floating-tooltip-card__lore">${extraHtml}${radarMarkup}</section>` : ""}
     </div>
   `;
@@ -2069,6 +2073,7 @@ export function initTooltips() {
     }
     syncCardVariant(card, target);
     card.innerHTML = buildTooltipCardMarkup({
+      itemTarget: target,
       title: normalizeInlineText(target.getAttribute("data-tooltip-title") || target.textContent || "Details"),
       subtitle: normalizeInlineText(target.getAttribute("data-tooltip-subtitle") || ""),
       image: String(target.getAttribute("data-tooltip-image") || "").trim(),
@@ -2185,6 +2190,7 @@ export function initTooltips() {
     cardEl.dataset.tooltipCardKey = key;
     cardEl.classList.toggle("floating-tooltip-card--item", key.startsWith("item:"));
     cardEl.innerHTML = buildTooltipCardMarkup({
+      itemTarget: target,
       title: normalizeInlineText(target.getAttribute("data-tooltip-title") || target.textContent || "Details"),
       subtitle: normalizeInlineText(target.getAttribute("data-tooltip-subtitle") || ""),
       image: String(target.getAttribute("data-tooltip-image") || "").trim(),

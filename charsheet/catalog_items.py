@@ -58,6 +58,7 @@ CATALOG_FIELD_LABELS = {
     "default_quality": "Standardqualität", "material": "Material",
     "weight": "Gewicht", "size_class": "Größenklasse",
     "base_values_are_size_adjusted": "Ohne GK-Faktor",
+    "homebrew": "Sonderanfertigung",
     "runes": "Runen", "profile_name": "Profilname",
     "min_st": "Mindeststärke", "min_st_1h": "Mindeststärke (1H)",
     "min_st_2h": "Mindeststärke (2H)", "min_ge_1h": "Mindestgeschick (1H)",
@@ -217,7 +218,8 @@ class CatalogItemForm(forms.ModelForm):
     def primary_fields(self):
         names = (
             "name", "item_type", "price", "default_quality", "weight",
-            "size_class", "base_values_are_size_adjusted", "description",
+            "size_class", "base_values_are_size_adjusted", "homebrew",
+            "description",
         )
         if "amount" in self.fields:
             names = ("amount", *names)

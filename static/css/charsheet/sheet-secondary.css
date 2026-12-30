@@ -1389,22 +1389,67 @@ body.charsheet-page .attribute_table .mod-badge.has_conditional_modifiers,
   --coin-edge: #515d67;
 }
 
+.wallet_coin--homebrew,
 .wallet_coin--cp {
+  display: inline-block;
+  width: 21px;
+  height: 21px;
   --coin-light: #ddfffa;
   --coin-face: #80d5ca;
   --coin-shade: #418980;
   --coin-edge: #204e50;
 }
 
+.wallet_coin--homebrew,
+.wallet_coin--homebrew::before {
+  --coin-light: #ffe4dc;
+  --coin-face: #ed827a;
+  --coin-shade: #b13d38;
+  --coin-edge: #77211e;
+}
+
+.wallet_coin--homebrew::before,
 .wallet_coin--cp::before {
-  content: "CP";
+  content: "C";
   display: grid;
   place-items: center;
-  background: none;
+  inset: 2px;
+  background: linear-gradient(145deg, #f1fffc, #a5e5db);
   mix-blend-mode: normal;
-  font: bold 9px/1 Georgia, serif;
-  color: var(--coin-edge);
-  text-shadow: 0 1px var(--coin-light);
+  font: 400 12px/1 Georgia, serif;
+  color: #032b2b;
+  text-shadow: 0 1px 0 #fff;
+}
+
+.wallet_coin--homebrew::before {
+  content: "H";
+  background: linear-gradient(145deg, #fff1ea, #f4988f);
+  color: #611714;
+}
+
+.floating-tooltip-card__homebrew,
+.floating-tooltip-card__cp {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-block: 1px solid #8aafa1;
+  background: linear-gradient(105deg, #cce5db, #ecf1e4);
+  color: #204e50;
+  font: 600 14px/1.2 "Cormorant Garamond", Georgia, serif;
+}
+
+.floating-tooltip-card__homebrew {
+  border-color: #bf7772;
+  background: linear-gradient(105deg, #f4c4bf, #f9e5de);
+  color: #821f1b;
+}
+
+.floating-tooltip-card__cp strong {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .wallet_coin--copper {

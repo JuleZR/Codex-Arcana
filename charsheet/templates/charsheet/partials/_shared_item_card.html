@@ -104,6 +104,19 @@
         </div>
       {% endif %}
     </div>
+    {% if item_card.homebrew %}
+      <div class="floating-tooltip-card__homebrew">
+        <span class="wallet_coin wallet_coin--homebrew" aria-hidden="true"></span>
+        <span>Sonderanfertigung</span>
+      </div>
+    {% endif %}
+    {% if item_card.purchase_cp %}
+      <div class="floating-tooltip-card__cp">
+        <span class="wallet_coin wallet_coin--cp" aria-hidden="true"></span>
+        <span>Geburtsrecht</span>
+        <strong>{{ item_card.purchase_cp }} CP</strong>
+      </div>
+    {% endif %}
     {% if item_card.substance_rows or item_card.weapon_symbol_rows or item_card.effect_rows or item_card.rune_rows or item_card.description or item_card.controls and item_card.field_controls.description %}
       <section class="floating-tooltip-card__lore">
         {% for row in item_card.substance_rows %}

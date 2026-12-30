@@ -953,6 +953,7 @@ def game_master_screen(request, group_id: int):
         item = inventory_item.effective_item
         engine = ItemEngine(inventory_item)
         workshop_values = {
+            "homebrew": inventory_item.effective_homebrew,
             "is_ranged_weapon": engine._get_ranged_weapon_stats() is not None,
             "name": inventory_item.effective_name,
             "price": engine.get_base_price(),
@@ -3279,6 +3280,8 @@ def edit_group_catalog_item(request, group_id: int, catalog_item_id: int):
                 "invalid_item", "Die Gegenstandskategorie ist ungültig.")
         item.item_type = category
         item.stackable = bool(request.POST.get("stackable"))
+        if "homebrew_settings" in request.POST:
+            item.homebrew = bool(request.POST.get("homebrew"))
         item.is_consumable = category.is_consumable
         item.is_magic = bool(
             request.POST.get("is_magic") or category.is_magic_equipment
@@ -3510,8 +3513,15 @@ def edit_group_inventory_item(request, group_id: int, item_id: int):
             raise GroupError("invalid_item", "Investierte CP sind ungültig.") from exc
         if not _cp_matches_steps(invested_cp, instance.item.invested_cp_steps):
             raise GroupError("invalid_item", "Investierte CP passen nicht zu den CP-Schritten.")
-        instance.invested_cp = None if not invested_cp or invested_cp == int(instance.item.invested_cp or 0) else invested_cp
+        if not instance.purchased_with_cp:
+            instance.invested_cp = (
+                None if not invested_cp
+                or invested_cp == int(instance.item.invested_cp or 0)
+                else invested_cp
+            )
         instance.size_class_override = str(request.POST.get("size_class_override") or "")
+        if "homebrew_settings" in request.POST:
+            instance.effective_homebrew = bool(request.POST.get("homebrew"))
         if "size_adjustment_settings" in request.POST:
             adjusted = bool(request.POST.get("base_values_are_size_adjusted"))
             instance.base_values_are_size_adjusted_override = (
@@ -3577,6 +3587,7 @@ def edit_group_inventory_item(request, group_id: int, item_id: int):
                 "magic_effects_without_equipping_override",
                 "rune_effects_without_equipping_override",
                 "base_values_are_size_adjusted_override",
+                "homebrew_override",
                 "weight_override", "invested_cp", "size_class_override", "image_override",
                 "own_inventory_enabled", "own_inventory_capacity_kg",
                 "own_inventory_allowed_size_classes",

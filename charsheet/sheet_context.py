@@ -4005,6 +4005,11 @@ def build_character_item_card_context(
     return {
         "display": display,
         "title": display.name,
+        "homebrew": character_item.effective_homebrew,
+        "purchase_cp": (
+            character_item.invested_cp if character_item.purchased_with_cp
+            else None
+        ),
         "item_type_label": display.item_type,
         "quality_label": quality_label,
         "subtitle": _item_type_quality_subtitle(
@@ -4131,6 +4136,13 @@ def _build_item_tooltip_rows(
 ) -> list[tuple[str, object]]:
     """Return structured item values for inventory-like tooltips."""
     rows: list[tuple[str, object]] = []
+    owned = item_engine.obj
+    if isinstance(owned, CharacterItem) and owned.purchased_with_cp:
+        stats = getattr(item, "cpstats", None)
+        if stats and owned.invested_cp:
+            prices = stats.prices()
+            if len(prices) > 1 and owned.invested_cp in prices:
+                rows.append(("Stufe", prices.index(owned.invested_cp) + 1))
     if not item.not_sellable:
         rows.append(("Kaufpreis", f"{format_thousands(item_engine.get_price())} KM"))
 
@@ -6687,6 +6699,7 @@ def _build_inventory_rows(
             "item__material__quality_overwrite",
             "quality",
             "original_owner_character",
+            "item__cpstats",
             "item__rangedweaponstats",
             "item__armorstats",
             "item__shieldstats",
@@ -7126,6 +7139,7 @@ def _build_inventory_rows(
                             or ""
                         ),
                         "size_class": item_engine.get_size_class(),
+                        "homebrew": character_item.effective_homebrew,
                         "base_values_are_size_adjusted": (
                             item_engine._get_override_value(
                                 "base_values_are_size_adjusted_override",

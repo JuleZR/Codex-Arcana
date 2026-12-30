@@ -486,6 +486,7 @@ class Item(models.Model):
         MISC = "misc"
 
     name = models.CharField(max_length=200)
+    homebrew = models.BooleanField(default=False)
     price = models.IntegerField(default=1)
     item_type = models.ForeignKey(
         "charsheet.ItemType",

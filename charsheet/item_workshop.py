@@ -50,6 +50,8 @@ def _preview_lines(payloads):
 def _preview_item_card(owned, post, effect_payloads, viewer):
     """Render the shared card from an in-memory draft, without saving it."""
     draft = copy(owned)
+    if "homebrew_settings" in post:
+        draft.effective_homebrew = bool(post.get("homebrew"))
     if post.get("item_type"):
         category = ItemType.objects.get(pk=post["item_type"])
         if not category.is_active and category != owned.effective_item_type:

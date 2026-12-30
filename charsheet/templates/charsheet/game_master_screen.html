@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   {% include "charsheet/partials/_viewport.html" %}
   <title>SL-Screen | {{ group.name }}</title>
-  <link rel="stylesheet" href="{% static 'css/charsheet.css' %}?v=20261113-counter-preview2">
+  <link rel="stylesheet" href="{% static 'css/charsheet.css' %}?v=20261230-homebrew">
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261001i">
   <link rel="stylesheet" href="{% static 'css/game-master-screen.css' %}?v=20261107-catalog-workshop">
   <link rel="stylesheet" href="{% static 'css/dashboard/staff-items.css' %}?v=20261115-delete-position">
@@ -17,8 +17,8 @@
   <script defer src="{% static 'js/sl_inventory.js' %}?v=20261221-spell-grants"></script>
   <script defer src="{% static 'js/game_master_screen.js' %}?v=20260929b"></script>
   <script type="module">
-    import { initInventoryMenu } from "{% static 'js/charsheet/inventory_menu.js' %}?v=20261223-strength-damage";
-    import { initTooltips } from "{% static 'js/charsheet/tooltip.js' %}?v=20261113-counter-preview2";
+    import { initInventoryMenu } from "{% static 'js/charsheet/inventory_menu.js' %}?v=20261230-homebrew";
+    import { initTooltips } from "{% static 'js/charsheet/tooltip.js' %}?v=20261230-homebrew";
     initInventoryMenu();
     initTooltips();
   </script>

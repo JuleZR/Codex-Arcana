@@ -1360,7 +1360,7 @@ def _normalize_redundant_character_item_overrides(
         "size_class_override": item.size_class,
         "description": item.description or "",
     }
-    if not hasattr(item, "cpstats"):
+    if not character_item.purchased_with_cp and not hasattr(item, "cpstats"):
         comparisons["invested_cp"] = item.invested_cp
     if weapon is not None:
         comparisons.update(
@@ -1448,7 +1448,9 @@ def apply_character_item_modifications(
     quality = _read_quality(post_data, "quality", character_item.quality or character_item.item.default_quality)
     invested_cp = _read_int(post_data, "invested_cp", character_item.invested_cp or item.invested_cp or 0, minimum=0)
     invested_cp_steps = str(item.invested_cp_steps or "").strip()
-    if character_item.invested_cp and hasattr(item, "cpstats"):
+    if character_item.purchased_with_cp or (
+        character_item.invested_cp and hasattr(item, "cpstats")
+    ):
         invested_cp = character_item.invested_cp
         invested_cp_steps = ""
     experience_cost = _read_int(post_data, "experience_cost", 0, minimum=0)
@@ -1558,6 +1560,10 @@ def apply_character_item_modifications(
                 character_item.save(update_fields=["image_override"])
             character_item.name_override = name
             character_item.price_override = price
+            if "homebrew_settings" in post_data:
+                character_item.effective_homebrew = bool(
+                    post_data.get("homebrew")
+                )
             character_item.weight_override = weight
             character_item.size_class_override = size_class
             if "size_adjustment_settings" in post_data:
@@ -1769,6 +1775,7 @@ def create_custom_shop_item(post_data, files_data=None, *, catalog_group=None):
                 item_type=category,
                 description=description,
                 stackable=stackable,
+                homebrew=bool(post_data.get("homebrew")),
                 is_consumable=is_consumable,
                 is_magic=is_magic,
                 not_buyable=not_buyable,
@@ -2240,6 +2247,7 @@ def trade_shop_cart(character: Character, payload: dict[str, object]) -> tuple[d
                         item=item,
                         amount=1,
                         invested_cp=cost,
+                        purchased_with_cp=cost is not None,
                         equipped=False,
                         quality_id=quality
                         )

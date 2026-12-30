@@ -379,6 +379,8 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
       weight: runeWeightInput?.value || "0",
       size_class: runeSizeClassSelect?.value || "",
       size_adjustment_settings: "1",
+      homebrew_settings: "1",
+      homebrew: runeForm?.elements.namedItem("homebrew")?.checked ? "1" : "",
       base_values_are_size_adjusted: runeForm?.elements.namedItem("base_values_are_size_adjusted")?.checked ? "1" : "",
       quality: runeQualitySelect?.value || "",
       item_type: runeItemTypeSelect?.value || "",
@@ -1641,6 +1643,7 @@ export function initInventoryMenu({ warningWindowController = null, modifyWindow
       "magic_effects_without_equipping",
       "rune_effects_without_equipping",
       "base_values_are_size_adjusted",
+      "homebrew",
     ].forEach((fieldName) => {
       setFormValue(fieldName, modifyPayload[fieldName]);
     });
