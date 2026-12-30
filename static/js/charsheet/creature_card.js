@@ -86,6 +86,12 @@ export function initCreatureCards() {
     const imageTrigger = card.querySelector("[data-creature-card-image-trigger]");
     const removeImageButton = card.querySelector("[data-creature-card-remove-image]");
     const resetChoiceButton = card.querySelector("[data-creature-reset-choice]");
+    const appearanceForm = card.querySelector("[data-npc-appearance]");
+    if (appearanceForm instanceof HTMLFormElement) {
+      card.querySelectorAll("[data-creature-card-field]").forEach((field) => {
+        field.setAttribute("form", appearanceForm.id);
+      });
+    }
     const imageInput = imageTrigger instanceof HTMLElement
       ? imageTrigger.querySelector('input[type="file"]')
       : null;
@@ -253,7 +259,7 @@ export function initCreatureCards() {
           return;
         }
         const floatingCard = card.closest(".card-hand__floating-card");
-        const form = floatingCard?.querySelector("[data-creature-training-form]");
+        const form = appearanceForm || floatingCard?.querySelector("[data-creature-training-form]");
         if (!(form instanceof HTMLFormElement)) {
           return;
         }
@@ -289,7 +295,7 @@ export function initCreatureCards() {
       setCreatureCardUnlocked(card, !wasUnlocked);
       if (wasUnlocked) {
         const floatingCard = card.closest(".card-hand__floating-card");
-        const form = floatingCard?.querySelector("[data-creature-training-form]");
+        const form = appearanceForm || floatingCard?.querySelector("[data-creature-training-form]");
         if (form instanceof HTMLFormElement) {
           form.requestSubmit();
         }

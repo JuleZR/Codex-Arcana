@@ -1756,6 +1756,97 @@ span.card-aspect-placeholder {
     scrollbar-width: thin;
 }
 
+.creature-card .npc-sheet {
+    gap: 7px;
+    grid-template-columns: minmax(0, 1fr);
+    font: 13px/1.3 Georgia, serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.npc-sheet__actions, .npc-sheet__skills > span {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.npc-sheet__actions {
+    border-top: 1px solid #72472055;
+    padding-top: 6px;
+    font-size: 12px;
+}
+
+.npc-sheet > strong {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font: 700 13px "Cinzel", Georgia, serif;
+}
+
+.npc-sheet > strong::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, #72472080, transparent);
+}
+
+.npc-sheet__actions a, .npc-sheet__actions button {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #71341e;
+    text-decoration: underline;
+    cursor: pointer;
+    font: inherit;
+}
+
+.npc-sheet__stats, .npc-sheet__attributes, .npc-sheet__skills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 12px;
+}
+
+.npc-sheet__stats, .npc-sheet__attributes {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0;
+    text-align: center;
+    font: 600 11px/1.25 "Segoe UI", sans-serif;
+    color: #59432c;
+}
+
+.npc-sheet__stats b, .npc-sheet__attributes b {
+    display: block;
+    color: #241a10;
+    font: 700 16px/1.15 Georgia, serif;
+}
+
+.npc-sheet__attributes {
+    background: linear-gradient(#fff6df70, #c8a57633);
+    border: 1px solid #72472055;
+    border-radius: 5px;
+    padding: 4px 0;
+}
+
+.npc-sheet__attributes small {
+    font: 700 12px/1.25 "Segoe UI", sans-serif;
+    color: #78391f;
+}
+
+.npc-sheet__attributes span + span, .npc-sheet__stats span + span {
+    border-left: 1px solid #72472040;
+}
+
+.npc-sheet__skills > span {
+    border-bottom: 1px dotted #72472055;
+    padding-bottom: 2px;
+}
+
+.npc-sheet__skills b {
+    font-variant-numeric: tabular-nums;
+    color: #602e1b;
+}
+
 .creature-card__rules::-webkit-scrollbar {
     width: 2px;
     height: 2px;

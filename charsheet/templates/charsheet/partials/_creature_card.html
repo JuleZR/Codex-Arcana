@@ -3,8 +3,9 @@
 {% if creature_card.is_creation_placeholder %}
 {% include "charsheet/partials/_creature_creation_placeholder.html" with creature_card=creature_card %}
 {% else %}
+{% firstof creature_card.training_update_url creature_card.reset_choice_url as editable_card %}
 <article
-    class="card creature-card{% if creature_card.has_kp %} creature-card--has-kp{% endif %}{% if creature_card.training_update_url %} card--editable{% endif %}"
+    class="card creature-card{% if creature_card.has_kp %} creature-card--has-kp{% endif %}{% if editable_card %} card--editable{% endif %}"
     lang="de"
     aria-label="{{ creature_card.name }} Kreaturenkarte"
     data-creature-card-quality="{{ creature_card.quality }}"
@@ -12,7 +13,7 @@
     data-creature-wound-penalty="{{ creature_card.wound_penalty|default:0 }}"
     data-creature-can-act-while-out-of-action="{{ creature_card.can_act_while_out_of_action|yesno:'true,false' }}"
     {% if creature_card.default_image %}data-creature-card-default-image="{{ creature_card.default_image.url }}"{% endif %}
-    {% if creature_card.training_update_url %}data-creature-card-editor{% endif %}
+    {% if editable_card %}data-creature-card-editor{% endif %}
     {% if creature_card.holo %}data-card-holo="true" data-card-holo-kind="{{ creature_card.holo_kind|default:'creature' }}"{% endif %}
     {% if creature_card.quality != "common" %}style="--card-quality-edge-color: {{ creature_card.quality_color }};"{% endif %}
 >
@@ -26,7 +27,7 @@
     </figure>
 
     <div class="card-shell">
-        {% if creature_card.training_update_url %}
+        {% if editable_card %}
             <div class="card-art-edit">
                 <label class="card-art-edit__upload" data-creature-card-image-trigger>
                     <span>{{ creature_card.image_mode_label|default:"Bild" }}</span>
@@ -40,7 +41,7 @@
             </div>
         {% endif %}
         <header class="card-titlebar">
-            {% if creature_card.training_update_url and creature_card.reset_choice_url %}
+            {% if creature_card.reset_choice_url %}
                 <button
                     class="creature-card__reset-choice"
                     type="button"
@@ -55,7 +56,7 @@
                 </button>
             {% endif %}
             <h1 class="card-title card-display-field">{{ creature_card.name }}{% if creature_card.name_suffix %} {{ creature_card.name_suffix }}{% endif %}{% if creature_card.swarm_mode_label %} · {{ creature_card.swarm_mode_label }}{% endif %}</h1>
-            {% if creature_card.training_update_url %}
+            {% if editable_card %}
                 <input class="card-title card-title-input card-edit-field" name="custom_name" value="{{ creature_card.custom_name|default:'' }}" placeholder="{{ creature_card.original_card_name|default:'' }}" maxlength="100" data-creature-card-field>
             {% endif %}
             <div class="creature-card__movement" aria-label="Bewegungsraten">
@@ -104,15 +105,17 @@
             </div>
         </header>
 
+        {% if not creature_card.npc_id %}
         <aside class="creature-card__attribute-rail" aria-label="Eigenschaften">
             {% for attribute in creature_card.attributes %}
                 <span><b>{{ attribute.label }}</b><em>{% for part in attribute.display_parts %}{% if not forloop.first %}/{% endif %}{% if part.note %}<span class="tooltip_target" data-tooltip="{{ part.note }}" data-tooltip-side="right">{{ part.value }}</span>{% else %}{{ part.value }}{% endif %}{% endfor %}</em></span>
             {% endfor %}
         </aside>
+        {% endif %}
 
         <section class="card-typebar">
             <span class="card-display-field">{{ creature_card.typebar_label|default:"Kreatur" }}</span>
-            {% if creature_card.training_update_url %}
+            {% if editable_card %}
                 <label class="card-typebar-edit card-edit-field" aria-label="Qualität der Kreatur">
                     <select
                         class="creature-card-quality-select"
@@ -129,7 +132,7 @@
                     {% endif %}
                 </label>
             {% endif %}
-            {% if creature_card.training_update_url %}
+            {% if editable_card %}
                 <button class="card-setmark card-edit-lock" type="button" data-creature-card-edit-toggle aria-pressed="false" aria-label="Karte freigeben">
                     <img class="card-edit-lock__closed" src="{% static 'img/lock_closed.png' %}" alt="" aria-hidden="true">
                     <img class="card-edit-lock__open" src="{% static 'img/lock_open.png' %}" alt="" aria-hidden="true">
@@ -191,7 +194,7 @@
                 <input type="hidden" name="amount" value="1">
                 <button type="submit" aria-label="KP senken"{% if creature_card.damage_controls_disabled or not creature_card.adjust_damage_url %} disabled{% endif %}>−</button>
             </form>
-            <div class="creature-card__damage-badge"><small>KP</small> <span data-creature-kp-current>{{ creature_card.current_kp }}</span>/{{ creature_card.kp }}</div>
+            <div class="creature-card__damage-badge"><small>{{ creature_card.npc_resource_label|default:"KP" }}</small> <span data-creature-kp-current>{{ creature_card.current_kp }}</span>/{{ creature_card.kp }}</div>
             <form method="post" action="{{ creature_card.adjust_damage_url }}" data-creature-kp-form>
                 {% csrf_token %}
                 <input type="hidden" name="action" value="kp_restore">
@@ -201,6 +204,47 @@
         </div>
         {% endif %}
 
+        {% if creature_card.npc_id %}
+        <section class="card-rules creature-card__rules npc-sheet" aria-label="NPC-Charakterbogen">
+            <div class="npc-sheet__attributes" aria-label="Attribute">
+                {% for label, value, modifier in creature_card.npc_attributes %}
+                <span>{{ label }}<b>{{ value }}</b><small aria-label="Modifikator {{ modifier }}">{{ modifier }}</small></span>
+                {% endfor %}
+            </div>
+            <div class="npc-sheet__stats" aria-label="Abgeleitete Werte">
+                {% for label, value in creature_card.npc_stats %}
+                <span>{{ label }}<b>{{ value }}</b></span>
+                {% endfor %}
+            </div>
+            {% for pool in creature_card.npc_pools %}
+            <div>{{ pool.label }} <b>{{ pool.current }}/{{ pool.capacity }} KP</b></div>
+            {% endfor %}
+            {% if creature_card.npc_skills %}
+            <strong>Fertigkeiten</strong>
+            <div class="npc-sheet__skills">
+                {% for skill in creature_card.npc_skills %}
+                <span><span>{{ skill.display_name }}</span><b>{{ skill.total_value }}</b></span>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if creature_card.npc_advantages %}
+            <div><strong>Vorteile</strong> {% for trait in creature_card.npc_advantages %}{{ trait.display_name|default:trait.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+            {% endif %}
+            {% if creature_card.npc_disadvantages %}
+            <div><strong>Nachteile</strong> {% for trait in creature_card.npc_disadvantages %}{{ trait.display_name|default:trait.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+            {% endif %}
+            {% if creature_card.reset_choice_url %}
+            <div class="npc-sheet__actions">
+                <a href="{% url 'character_sheet' creature_card.npc_id %}">NPC-Bogen öffnen</a>
+                <div hidden>
+                    <form id="npc-appearance-{{ creature_card.id }}" method="post" action="{% url 'update_npc_card_appearance' creature_card.id %}" class="creature-creation-card__form" data-npc-appearance data-sheet-action data-ajax-only>
+                        {% csrf_token %}
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+        </section>
+        {% else %}
         <section class="card-rules creature-card__rules" aria-label="Kreaturenwerte">
             <div class="creature-card__epitaph">
                 <span aria-hidden="true">✦</span>
@@ -385,6 +429,7 @@
             {% endif %}
 
         </section>
+        {% endif %}
         {% if creature_card.power != None %}
         <footer class="creature-card__power-footer">
             <span>Macht · {{ creature_card.power|floatformat:"0" }}</span>

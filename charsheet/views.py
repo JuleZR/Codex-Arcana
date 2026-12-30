@@ -222,6 +222,7 @@ from .sheet_context import (
     build_trade_context,
     build_wallet_context,
     build_creature_card_training_context,
+    build_npc_card_context,
     build_fame_partial_context,
     build_inventory_partial_context,
     build_item_semantic_effect_partial_context,
@@ -7137,6 +7138,7 @@ def choose_technique_creature(request, character_id: int, binding_id: int):
         semantic_effect_key="",
         defaults={
             "creature": selected_creature,
+            "npc": None,
             "quality": source_quality,
             "name_override": custom_name,
             "is_kraftbestie": is_kraftbestie,
@@ -7154,9 +7156,36 @@ def choose_technique_creature(request, character_id: int, binding_id: int):
 @login_required
 @require_POST
 def choose_semantic_effect_creature(request, pk: int):
-    """Fill a dummy creature card granted by an active semantic effect."""
+    """Fill a pending card from an active source or semantic effect."""
     card = _owned_character_creature_or_404(request, pk)
-    sync_character_creatures(card.owner)
+    active = sync_character_creatures(card.owner)
+    if request.POST.get("mode") == "npc":
+        card = next((entry for entry in active if entry.pk == pk), None)
+        if not card or card.source_selection_completed or not (
+            card.semantic_effect_is_choice or (
+                card.source_binding_id and card.source_binding.selection_mode
+                == CreatureSourceBinding.SelectionMode.CHARACTER_CHOICE
+            )
+        ):
+            raise Http404
+        npc_id = request.POST.get("npc_id", "")
+        if not npc_id.isdecimal():
+            raise Http404
+        card.npc = get_object_or_404(
+            CharacterCreature.npc_choices(card.owner, card.source_binding),
+            pk=npc_id,
+        )
+        linked = CharacterCreature.objects.filter(
+            pk=card.pk, active=True, source_selection_completed=False,
+        ).update(npc=card.npc, source_selection_completed=True)
+        if not linked:
+            raise Http404
+        card.source_selection_completed = True
+        if _is_partial_request(request):
+            return JsonResponse(
+                _render_creature_training_payload(request, card),
+            )
+        return redirect("character_sheet", character_id=card.owner_id)
     card.refresh_from_db()
     if not card.active or not card.semantic_effect_key or not card.semantic_effect_is_choice:
         messages.error(request, "Diese Kreaturenwahl ist derzeit nicht verfügbar.")
@@ -7180,11 +7209,15 @@ def choose_semantic_effect_creature(request, pk: int):
         return redirect("character_sheet", character_id=card.owner_id)
 
     card.creature = selected_creature
+    card.npc = None
     card.name_override = custom_name
     card.source_selection_completed = True
     if selected_creature is not None and not card.source_binding_id:
         card.quality = selected_creature.quality
-    card.save(update_fields=["creature", "name_override", "source_selection_completed", "quality"])
+    card.save(update_fields=[
+        "creature", "npc", "name_override", "source_selection_completed",
+        "quality",
+    ])
     messages.success(request, f"Kreatur „{card.display_name}“ wurde angelegt.")
     if _is_partial_request(request):
         return JsonResponse(_render_creature_training_payload(request, card))
@@ -7318,14 +7351,23 @@ def _commands_with_met_prerequisites(command_ids: set[int]) -> list[CreatureComm
 def _render_creature_training_payload(
     request, card: CharacterCreature, *, include_training=True,
 ) -> dict:
-    card_context = CreatureEngine(card).card_context()
+    if card.npc_id:
+        if card.npc.owner_id != request.user.pk or not card.npc.is_npc:
+            raise Http404
+        card_context = build_npc_card_context(card)
+    else:
+        card_context = CreatureEngine(card).card_context()
     inventory_item_name = ""
     if card.source_character_item_id:
         source_item = CharacterItem.objects.select_related("item").get(pk=card.source_character_item_id)
         inventory_item_name = ItemEngine(source_item).get_name()
-    card_context["adjust_damage_url"] = reverse_lazy("adjust_creature_damage", kwargs={"pk": card.pk})
-    card_context["training_update_url"] = reverse_lazy("update_character_creature_training", kwargs={"pk": card.pk})
-    card_context["swarm_update_url"] = reverse_lazy("update_character_creature_swarm", kwargs={"pk": card.pk})
+    if not card.npc_id:
+        for key, route in (
+            ("adjust_damage_url", "adjust_creature_damage"),
+            ("training_update_url", "update_character_creature_training"),
+            ("swarm_update_url", "update_character_creature_swarm"),
+        ):
+            card_context[key] = reverse_lazy(route, kwargs={"pk": card.pk})
     if (
         card.source_selection_completed
         and (
@@ -7364,7 +7406,9 @@ def _render_creature_training_payload(
             request=request,
         ),
     }
-    if (
+    if card.npc_id:
+        payload["drawerHtml"] = ""
+    elif (
         include_training
         or str(card_context.get("wound_penalty", 0))
         != request.POST.get("wound_penalty")
@@ -7417,6 +7461,9 @@ def _render_pending_creature_choice_payload(
             ),
             "source_character_item_id": card.source_character_item_id,
             "templates": list(template_queryset),
+            "npcs": CharacterCreature.npc_choices(
+                card.owner, card.source_binding,
+            ),
             "supports_kraftbestie": bool(
                 not card.semantic_effect_is_choice
                 and card.source_binding_id
@@ -7564,12 +7611,7 @@ def update_character_creature_swarm(request, pk: int):
     return JsonResponse(_render_creature_training_payload(request, card))
 
 
-@login_required
-@require_POST
-def update_creature_card_training(request, pk: int):
-    card = _owned_character_creature_or_404(request, pk)
-    engine = CreatureEngine(card)
-    base_creature = engine.creature
+def _update_card_appearance(request, card, base_creature, engine=None):
     card_update_fields = []
     if "custom_name" in request.POST:
         default_name = card.original_card_name
@@ -7580,7 +7622,8 @@ def update_creature_card_training(request, pk: int):
     requested_image_mode = str(request.POST.get("custom_creature_image_mode", "") or "").strip()
     image_field = (
         "swarm_image_override"
-        if requested_image_mode == "swarm" and engine.swarm_profile is not None
+        if requested_image_mode == "swarm" and engine is not None
+        and engine.swarm_profile is not None
         else "image_override"
     )
     if request.POST.get("remove_custom_creature_image") == "1":
@@ -7601,6 +7644,8 @@ def update_creature_card_training(request, pk: int):
         if selected_quality is not None:
             card.quality = selected_quality
             card_update_fields.append("quality")
+            if card.npc_id:
+                return card_update_fields
             card.max_base_advantage_points = int(
                 selected_quality.creature_training_advantage_points or 0
             )
@@ -7613,6 +7658,36 @@ def update_creature_card_training(request, pk: int):
                     "max_base_disadvantage_points",
                 ]
             )
+    return card_update_fields
+
+
+@login_required
+@require_POST
+def update_npc_card_appearance(request, pk: int):
+    card = _owned_character_creature_or_404(request, pk)
+    if (not card.npc_id or not card.npc.is_npc
+            or card.npc.owner_id != request.user.pk):
+        raise Http404
+    fields = _update_card_appearance(request, card, card.npc)
+    if fields:
+        card.save(update_fields=fields)
+    return JsonResponse(_render_creature_training_payload(request, card))
+
+
+@login_required
+@require_POST
+def update_creature_card_training(request, pk: int):
+    card = _owned_character_creature_or_404(request, pk)
+    if card.npc_id:
+        return JsonResponse({
+            "ok": False,
+            "message": "Die Ausbildung ist für verknüpfte NPCs gesperrt.",
+        }, status=403)
+    engine = CreatureEngine(card)
+    base_creature = engine.creature
+    card_update_fields = _update_card_appearance(
+        request, card, base_creature, engine,
+    )
     if "size_class" in request.POST:
         selected_size_class = str(request.POST.get("size_class") or "").strip()
         if selected_size_class in GK_MODS:

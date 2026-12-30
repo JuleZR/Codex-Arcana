@@ -3071,6 +3071,11 @@ def sync_character_creatures(character) -> list[CharacterCreature]:
             ):
                 instance.creature = binding.creature
                 update_fields.append("creature")
+            if (instance.npc_id and binding.selection_mode
+                    == CreatureSourceBinding.SelectionMode.FIXED):
+                instance.npc = None
+                instance.source_selection_completed = False
+                update_fields.extend(("npc", "source_selection_completed"))
             if update_fields:
                 instance.save(update_fields=sorted(set(update_fields)))
 
@@ -3180,6 +3185,8 @@ def sync_character_creatures(character) -> list[CharacterCreature]:
             update_fields.append("semantic_effect_label")
         if instance.semantic_effect_is_choice != is_choice:
             instance.semantic_effect_is_choice = is_choice
+            instance.npc = None
+            update_fields.append("npc")
             instance.source_selection_completed = False
             update_fields.extend(("semantic_effect_is_choice", "source_selection_completed"))
         if not is_choice and instance.creature_id != source_creature.pk:
@@ -3199,7 +3206,7 @@ def sync_character_creatures(character) -> list[CharacterCreature]:
         semantic_effect_key__in=active_semantic_keys
     ).delete()
     semantic_creatures.exclude(semantic_effect_key__in=active_semantic_keys).filter(active=True).update(active=False)
-    return list(
+    cards = list(
         CharacterCreature.objects.filter(owner=character, active=True).filter(
             Q(source_binding__isnull=False) | ~Q(semantic_effect_key="")
         )
@@ -3227,3 +3234,11 @@ def sync_character_creatures(character) -> list[CharacterCreature]:
         )
         .order_by("name_override", "creature__name", "id")
     )
+    for card in cards:
+        if card.npc_id and (
+            card.npc.owner_id != character.owner_id or not card.npc.is_npc
+        ):
+            card.npc = None
+            card.source_selection_completed = False
+            card.save(update_fields=["npc", "source_selection_completed"])
+    return cards

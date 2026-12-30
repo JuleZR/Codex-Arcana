@@ -390,6 +390,92 @@ _DAMAGE_GAUGE_TICK_INNER_MAJOR = 70
 _DAMAGE_GAUGE_TICK_INNER_MINOR = 76
 
 
+def build_npc_card_context(card):
+    """Read the linked NPC's sheet without building its own card hand."""
+    from charsheet.engine.vampire_engine import VampireRules
+
+    npc = card.npc
+    choice_label = (
+        (card.source_binding.choice_label or "Tiergestalt").strip()
+        if card.source_binding_id else "Kreatur"
+    )
+    typebar_label = f"{choice_label} · {npc.race.name}"
+    engine = npc.engine
+    vampire = VampireRules(npc)
+    if vampire.is_vampire():
+        blood = vampire.resource_state()
+        potential = blood.potential
+        current, maximum = blood.total, blood.maximum
+        resource_label = "Blut"
+        pools = []
+    else:
+        potential = engine.calculate_potential()
+        maximum = engine.calculate_arcane_power()
+        current = npc.current_arcane_power
+        if current is None or math.isinf(maximum):
+            current = maximum
+        current = min(maximum, max(0, current))
+        resource_label = "KP"
+        pools = npc.additional_arcane_pools
+    load = engine.load_penalty()
+    skills, _, _ = _build_skill_rows(npc, engine, load_penalty=load)
+    advantages, disadvantages = _build_trait_rows(npc)
+    stage, _ = engine.current_wound_stage()
+    initiative = (
+        engine.calculate_initiative() - load - engine.carry_penalty("load")
+    )
+    attributes = engine.attributes()
+    return {
+        "id": card.pk,
+        "npc_id": npc.pk,
+        "name": card.display_name,
+        "custom_name": card.name_override,
+        "original_card_name": npc.name,
+        "image": card.image_override or npc.char_picture,
+        "default_image": npc.char_picture,
+        "has_custom_image": bool(card.image_override),
+        "creature_type": typebar_label,
+        "quality_choices": [
+            {
+                "value": row.code, "label": row.name, "color": row.hex_color,
+                "selected": row.pk == card.quality_id,
+            }
+            for row in Quality.objects.all()
+        ],
+        "typebar_label": typebar_label,
+        "has_kp": True,
+        "npc_resource_label": resource_label,
+        "current_kp": format_infinite_number(current),
+        "kp": format_infinite_number(maximum),
+        "npc_pools": pools,
+        "quality": card.quality.code,
+        "quality_label": card.quality.name,
+        "quality_color": card.quality.hex_color,
+        "holo": bool(card.quality.holographic_style),
+        "holo_kind": card.quality.holographic_style,
+        "size_class": engine.size_class(),
+        "current_damage": npc.current_damage,
+        "wound_max": max(engine.wound_thresholds(), default=0),
+        "wound_zone": {"label": stage, "display_label": stage},
+        "wound_penalty": engine.current_wound_penalty(),
+        "damage_controls_disabled": True,
+        "npc_stats": (
+            ("INI", format_modifier(initiative)), ("VW", engine.vw()),
+            ("SR", engine.sr()), ("GW", engine.gw()),
+            ("RS", engine.get_grs()), ("BEL", load),
+            ("POT", format_infinite_number(potential)),
+        ),
+        "npc_attributes": [
+            (key, attributes.get(key, 0),
+             format_modifier(engine.attribute_modifier(key)))
+            for key, _ in ATTRIBUTE_ORDER
+        ],
+        "npc_skills": [row for row in skills if row.get("rank_value")],
+        "npc_advantages": advantages,
+        "npc_disadvantages": disadvantages,
+    }
+
+
 def build_creature_card_training_context(card, *, engine=None):
     if engine is None:
         engine = CreatureEngine(card)
@@ -1109,6 +1195,8 @@ def build_creature_choice_progression_context(cards: list[CharacterCreature]) ->
     choice_rows = []
     pending_decisions = []
     for card in cards:
+        if card.npc_id:
+            continue
         base_rows = list(CreatureEngine(card).creature.traits.select_related("trait").prefetch_related("choices").all())
         override_rows = list(card.trait_overrides.select_related("base_trait", "trait").prefetch_related("choices").all())
         override_by_trait_id = {row.trait_id: row for row in override_rows if row.active}
@@ -11233,6 +11321,22 @@ def build_character_sheet_context(
     creature_card_contexts = []
     character_creature_card_rows = []
     for card in active_creature_cards:
+        if card.npc_id:
+            if (read_only or not card.npc.is_npc
+                    or card.npc.owner_id != character.owner_id):
+                continue
+            mini_context = build_npc_card_context(card)
+            creature_card_contexts.append({
+                "card": card, "mini_context": mini_context,
+                "context": {
+                    **mini_context,
+                    "reset_choice_url": reverse(
+                        "reset_technique_creature_choice", args=[card.pk],
+                    ),
+                },
+                "training_context": None,
+            })
+            continue
         is_pending_creature_choice = (
             (
                 card.semantic_effect_is_choice
@@ -11279,6 +11383,9 @@ def build_character_sheet_context(
                     ),
                     "source_character_item_id": card.source_character_item_id,
                     "templates": list(template_queryset),
+                    "npcs": CharacterCreature.npc_choices(
+                        character, card.source_binding,
+                    ) if not read_only else (),
                     "supports_kraftbestie": bool(
                         not card.semantic_effect_is_choice
                         and card.source_binding_id

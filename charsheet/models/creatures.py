@@ -1414,6 +1414,24 @@ class CreatureSourceBinding(models.Model):
 
 class CharacterCreature(models.Model):
     owner = models.ForeignKey("charsheet.Character", on_delete=models.CASCADE, related_name="creatures")
+    npc = models.ForeignKey(
+        "charsheet.Character", on_delete=models.CASCADE,
+        related_name="npc_cards", null=True, blank=True, editable=False,
+    )
+
+    @staticmethod
+    def npc_choices(character, binding):
+        from .character import Character
+
+        if binding and (
+            binding.creature_type_filter_id or binding.creature_name_filter
+            or binding.use_creature_overlay
+        ):
+            return Character.objects.none()
+        return Character.objects.filter(
+            owner_id=character.owner_id, is_npc=True,
+        ).exclude(pk=character.pk).order_by("name", "pk")
+
     creature = models.ForeignKey(
         Creature,
         on_delete=models.PROTECT,
@@ -1634,6 +1652,8 @@ class CharacterCreature(models.Model):
 
     @property
     def original_card_name(self):
+        if self.npc_id:
+            return self.npc.name
         if self.creature_id:
             return self.creature.display_name
         return (

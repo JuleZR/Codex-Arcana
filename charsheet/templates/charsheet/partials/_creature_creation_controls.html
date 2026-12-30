@@ -17,4 +17,16 @@
   </form>
   <div class="creature-creation-card__divider">oder</div>
   <button type="button" data-creature-builder-url="{% url 'creature_builder_new' %}">Kreatur erschaffen</button>
+  {% if choice.npcs %}
+    <div class="creature-creation-card__divider">oder</div>
+    <form method="post" action="{% url 'choose_semantic_effect_creature' creature_card.id %}" class="creature-creation-card__form" data-sheet-action data-ajax-only>
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="npc">
+      <select name="npc_id" aria-label="Eigener NPC" required>
+        <option value="">Eigenen NPC auswählen</option>
+        {% for npc in choice.npcs %}<option value="{{ npc.pk }}">{{ npc.name }}</option>{% endfor %}
+      </select>
+      <button type="submit">NPC verknüpfen</button>
+    </form>
+  {% endif %}
 </div>
