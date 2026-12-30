@@ -1062,7 +1062,8 @@ body.charsheet-page .attribute_table .mod-badge.has_conditional_modifiers,
   gap: 0;
 }
 
-.spell_group.is-filter-result .spell_cast_button {
+.spell_group.is-filter-result .spell_cast_button,
+#sheetSpellPanel .spell_group.is-filter-result [data-spell-id] {
   margin-top: 1px;
   margin-bottom: 1px;
 }
@@ -1165,8 +1166,23 @@ body.charsheet-page .attribute_table .mod-badge.has_conditional_modifiers,
   gap: 2px;
 }
 
-.spell_group_rows[hidden] {
+.spell_group_rows[hidden],
+#sheetSpellPanel [data-pinned-spells][hidden],
+#sheetSpellPanel [data-spell-group][hidden],
+#sheetSpellPanel [data-spell-id][hidden] {
   display: none;
+}
+
+#sheetSpellPanel [data-spell-id]:not([hidden]) {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-right: 4px;
+}
+
+#sheetSpellPanel .schools_pinned_heading {
+  padding-left: 8px;
 }
 
 .spell_group_chevron {
@@ -1183,16 +1199,10 @@ body.charsheet-page .attribute_table .mod-badge.has_conditional_modifiers,
   transform: rotate(90deg);
 }
 
-.spell_cast_button {
+.spell_cast_button:where(:not([data-spell-card-trigger])),
+#sheetSpellPanel [data-spell-id] {
   width: calc(100% - 8px);
-  min-height: 26px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px minmax(82px, 112px) 74px;
-  gap: 0 6px;
-  align-items: center;
-  text-align: left;
   margin: 2px 4px;
-  padding: 1px 8px;
   border: 1px solid rgba(74, 55, 38, 0.24);
   border-radius: 6px;
   background: linear-gradient(
@@ -1201,6 +1211,16 @@ body.charsheet-page .attribute_table .mod-badge.has_conditional_modifiers,
     rgba(255, 246, 224, 0.2) 100%
   );
   box-shadow: inset 0 0 0 1px rgba(255, 248, 230, 0.18);
+}
+
+.spell_cast_button {
+  min-height: 26px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(82px, 112px) 74px;
+  gap: 0 6px;
+  align-items: center;
+  text-align: left;
+  padding: 1px 8px;
   font-family: "Trebuchet MS", "Segoe UI", Tahoma, sans-serif;
   font-size: 0.86rem;
   letter-spacing: 0.01em;
@@ -1208,7 +1228,8 @@ body.charsheet-page .attribute_table .mod-badge.has_conditional_modifiers,
   cursor: pointer;
 }
 
-.spell_cast_button:hover {
+.spell_cast_button:where(:not([data-spell-card-trigger])):hover,
+#sheetSpellPanel [data-spell-id]:hover {
   background: rgba(255, 250, 236, 0.74);
 }
 

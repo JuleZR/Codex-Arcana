@@ -65,6 +65,7 @@ export function initDamagePanel() {
         if (!response.ok) throw new Error("KP-Vorrat konnte nicht gespeichert werden.");
         const payload = await response.json();
         if (!payload.ok || !payload.pool) throw new Error("Ungültiger KP-Vorrat.");
+        document.dispatchEvent(new Event("charsheet:resources-saved"));
         const pool = payload.pool;
         poolForm.querySelector("[data-pool-current]").textContent = String(pool.current);
         poolForm.querySelector(".arcane_meter_fill").style.width = `${pool.percent}%`;
@@ -306,6 +307,7 @@ export function initDamagePanel() {
         throw new Error("animal blood update failed");
       }
       const payload = await response.json();
+      document.dispatchEvent(new Event("charsheet:resources-saved"));
       confirmedAnimalBlood = readInt(payload.animal_blood, confirmedAnimalBlood + delta);
       if (pendingAnimalBloodDelta === 0) {
         localAnimalBlood = confirmedAnimalBlood;
@@ -485,6 +487,7 @@ export function initDamagePanel() {
           throw new Error("damage update failed");
         }
         lastPayload = await response.json();
+        document.dispatchEvent(new Event("charsheet:resources-saved"));
         confirmedStunDamage = readInt(lastPayload.current_stun_damage, confirmedStunDamage);
         confirmedLethalDamage = readInt(lastPayload.current_lethal_damage, confirmedLethalDamage);
         gauge.dataset.damageMax = String(readInt(lastPayload.current_damage_max, readInt(gauge.dataset.damageMax || "1", 1)));
@@ -566,6 +569,7 @@ export function initDamagePanel() {
         return;
       }
       lastAppliedArcaneResponseVersion = thisRequestVersion;
+      document.dispatchEvent(new Event("charsheet:resources-saved"));
       const maxArcane = readInt(payload.current_arcane_power_max, readInt(arcaneMeter?.dataset.arcaneMax || "0", 0));
       confirmedArcane = readInt(payload.current_arcane_power, targetArcane);
       localArcane = pendingArcaneDelta === 0
@@ -733,6 +737,7 @@ export function initDamagePanel() {
         if (!response.ok || !payload.ok) {
           throw new Error(payload.error || "Regeneration konnte nicht ausgeführt werden.");
         }
+        document.dispatchEvent(new Event("charsheet:resources-saved"));
         localStunDamage = readInt(payload.current_stun_damage, localStunDamage);
         localLethalDamage = readInt(payload.current_lethal_damage, localLethalDamage);
         confirmedStunDamage = localStunDamage;

@@ -53,7 +53,7 @@
     <script type="module" src="{% static 'js/charsheet/attribute_flavor.js' %}?v=20261015-hyphenation"></script>
   </head>
   <body class="charsheet-page{% if read_only %} is-read-only{% endif %}{% if is_vampire %} is-vampire-sheet{% endif %}{% if cultist_corruption_level %} has-cultist-corruption cultist-corruption--level-{{ cultist_corruption_level }}{% endif %}" data-read-only="{% if read_only %}1{% else %}0{% endif %}" data-cultist-corruption-level="{{ cultist_corruption_level|default:0 }}"{% if not read_only %} data-external-refresh-url="{% url 'character_sheet_external_refresh' character.id %}" data-external-refresh-signature="{{ sheet_external_refresh_signature }}" data-open-item-transfer-count="{{ open_item_transfer_count|default:0 }}" data-item-transfer-notification-sound="{% static 'charsheet/mp3/notification.mp3' %}"{% endif %}>
-    <div class="charsheet-app" id="charsheetApp">
+    <div class="charsheet-app" id="charsheetApp"{% if character.is_npc and not read_only %} data-npc-sheet-id="{{ character.pk }}"{% endif %}>
       {% if read_only %}
       <div class="readonly-banner" role="status">SL-Leseansicht · Änderungen sind deaktiviert</div>
       {% endif %}
@@ -156,7 +156,7 @@
     {% endif %}
 
     <script defer src="{% static 'js/charsheet/condition_picker.js' %}?v=20261115-focus-bindings2"></script>
-    <script type="module" src="{% static 'js/charsheet/bootstrap.js' %}?v=20261230-homebrew"></script>
+    <script type="module" src="{% static 'js/charsheet/bootstrap.js' %}?v=20261230-spell-pins"></script>
     <script type="module" src="{% static 'js/charsheet_diary.js' %}?v=20261009-journal-page-targets"></script>
     {% if read_only %}
     <script>

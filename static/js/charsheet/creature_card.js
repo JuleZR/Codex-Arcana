@@ -1,6 +1,8 @@
 import { applyCardEdgeColors, initGodCards } from "./god_card.js?v=20261018-image-edges";
 import { openCardImageCropper } from "./card_image_cropper.js";
 import { initCreatureBuilder } from "./creature_builder_bridge.js?v=20261121-instance-name";
+import { syncNpcSchoolPins } from "./schools_panel.js?v=20261230-spell-pins";
+import { syncNpcSpellPins } from "./spell_panel.js?v=20261230-spell-pins";
 
 export function initCreatureCards() {
   initCreatureBuilder();
@@ -43,6 +45,8 @@ export function initCreatureCards() {
       return;
     }
     card.style.setProperty("--creature-rules-font-scale", "1");
+    syncNpcSchoolPins(card);
+    syncNpcSpellPins(card);
     applyCardEdgeColors(card);
   };
 
@@ -86,6 +90,15 @@ export function initCreatureCards() {
     const imageTrigger = card.querySelector("[data-creature-card-image-trigger]");
     const removeImageButton = card.querySelector("[data-creature-card-remove-image]");
     const resetChoiceButton = card.querySelector("[data-creature-reset-choice]");
+    const npcLink = card.querySelector("a[data-npc-window]");
+    npcLink?.addEventListener("click", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const sheet = window.open("", "_blank", "popup,width=1440,height=960,resizable=yes,scrollbars=yes");
+      if (!sheet) return;
+      event.preventDefault();
+      sheet.opener = null;
+      sheet.location.replace(npcLink.href);
+    });
     const appearanceForm = card.querySelector("[data-npc-appearance]");
     if (appearanceForm instanceof HTMLFormElement) {
       card.querySelectorAll("[data-creature-card-field]").forEach((field) => {
@@ -1260,6 +1273,84 @@ export function initCreatureCards() {
   }
   document.documentElement.dataset.creatureCardsBound = "1";
 
+  const npcId = document.getElementById("charsheetApp")?.dataset.npcSheetId;
+  const npcChangeKey = "charsheet.npcChanged";
+  if (npcId) {
+    let timer;
+    const notifyLinkedCards = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        try {
+          window.localStorage.setItem(npcChangeKey, `${npcId}:${Date.now()}`);
+        } catch {
+          // A tab can still refresh when it regains focus.
+        }
+      }, 150);
+    };
+    for (const event of ["charsheet:action-saved", "charsheet:resources-saved",
+      "charsheet:partials-applied", "charsheet:battle-calculator-data-updated"]) {
+      document.addEventListener(event, notifyLinkedCards);
+    }
+    notifyLinkedCards();
+  }
+
+  const pendingCards = new WeakMap();
+  const npcResourceTimers = new Map();
+  const notifyNpcResourceChange = (id) => {
+    window.clearTimeout(npcResourceTimers.get(id));
+    npcResourceTimers.set(id, window.setTimeout(() => {
+      npcResourceTimers.delete(id);
+      refreshLinkedCards(id);
+      try {
+        window.localStorage.setItem(npcChangeKey, `${id}:${Date.now()}:card`);
+      } catch {
+        // Local card updates still work without cross-window storage.
+      }
+    }, 150));
+  };
+  const refreshLinkedCards = (changedId) => {
+    document.querySelectorAll("[data-linked-npc]").forEach(async (card) => {
+      if (changedId && card.dataset.linkedNpc !== changedId) return;
+      if (card.querySelector("[data-resource-pending]")) return;
+      pendingCards.get(card)?.abort();
+      const controller = new AbortController();
+      pendingCards.set(card, controller);
+      try {
+        const response = await fetch(card.dataset.npcRefreshUrl, {
+          signal: controller.signal, cache: "no-store",
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (!payload.ok || controller.signal.aborted || !card.isConnected) return;
+        const host = card.closest("[data-card-hand-floating]");
+        const top = card.querySelector(".npc-sheet")?.scrollTop;
+        const left = card.querySelector(".npc-sheet__weapon-scroll")?.scrollLeft;
+        if (card.classList.contains("is-edit-unlocked")) {
+          // Keep the unsaved portrait and editor controls intact.
+          const next = document.createElement("template");
+          next.innerHTML = payload.cardHtml;
+          for (const selector of ["[data-creature-damage-cluster]", "[data-creature-kp-cluster]", ".npc-sheet"]) {
+            const replacement = next.content.querySelector(selector);
+            if (replacement) card.querySelector(selector)?.replaceWith(replacement);
+          }
+          syncNpcSchoolPins(card);
+          syncNpcSpellPins(card);
+          replaceCreatureCardFragments(card, { ...payload, cardHtml: "" });
+        } else {
+          replaceCreatureCardFragments(card, payload);
+        }
+        host?.querySelector(".npc-sheet")?.scrollTo(0, top || 0);
+        host?.querySelector(".npc-sheet__weapon-scroll")?.scrollTo(left || 0, 0);
+      } catch (error) {
+        if (error.name !== "AbortError") console.warn("NPC-Karte konnte nicht aktualisiert werden.", error);
+      } finally {
+        if (pendingCards.get(card) === controller) pendingCards.delete(card);
+      }
+    });
+  };
+  window.addEventListener("focus", () => refreshLinkedCards());
+
   document.addEventListener("sheet:action-success", (event) => {
     const form = event.target instanceof HTMLElement
       ? event.target.closest(".creature-creation-card__form")
@@ -1360,6 +1451,11 @@ export function initCreatureCards() {
     }
 
     const isKp = cluster.hasAttribute("data-creature-kp-cluster");
+    const linkedCard = cluster.closest("[data-linked-npc]");
+    if (linkedCard) {
+      pendingCards.get(linkedCard)?.abort();
+      cluster.dataset.resourcePending = "1";
+    }
     let state = damageRequestQueues.get(cluster);
     if (!state) {
       state = { queue: Promise.resolve(), pending: [], confirmedDamage: readInt(isKp ? cluster.dataset.currentKp : cluster.dataset.creatureCurrentDamage, 0) };
@@ -1394,6 +1490,7 @@ export function initCreatureCards() {
         throw new Error("creature damage update failed");
       }
       const payload = await response.json();
+      if (payload.npcId) notifyNpcResourceChange(String(payload.npcId));
       state.confirmedDamage = readInt(isKp ? payload.current_kp : payload.current_damage, state.confirmedDamage);
       state.pending.shift();
       if (!state.pending.length && payload?.cardHtml) {
@@ -1408,6 +1505,9 @@ export function initCreatureCards() {
       .catch(() => {
         state.pending.shift();
         renderPendingDamage();
+      })
+      .finally(() => {
+        if (linkedCard && !state.pending.length) delete cluster.dataset.resourcePending;
       });
   };
 
@@ -1491,6 +1591,7 @@ export function initCreatureCards() {
       maxEl.textContent = String(maxDamage);
     }
 
+    if (card?.dataset.linkedNpc) return;
     const zone = woundZoneForDamage(cluster, damage);
     const caption = card?.querySelector("[data-creature-wound-caption]");
     if (caption instanceof HTMLElement) {
@@ -1637,6 +1738,24 @@ export function initCreatureCards() {
   };
   syncAllKraftbestieTemplateChoices();
   document.addEventListener("charsheet:partials-applied", syncAllKraftbestieTemplateChoices);
+  document.addEventListener("charsheet:partials-applied", () => {
+    syncNpcSchoolPins(document);
+    syncNpcSpellPins(document);
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.key === npcChangeKey && event.newValue) {
+      const [changedId, , source] = event.newValue.split(":");
+      refreshLinkedCards(changedId);
+      if (source === "card" && npcId === changedId) {
+        document.dispatchEvent(new CustomEvent("charsheet:external-refresh-requested", {
+          detail: { force: true, scope: "npc-resources" },
+        }));
+      }
+    }
+    if (event.key === null || event.key.startsWith("charsheet.schoolsPanel.")) {
+      syncNpcSchoolPins(document);
+    }
+  });
 }
 
 if (document.readyState === "loading") {

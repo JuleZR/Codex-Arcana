@@ -1952,7 +1952,7 @@ class CharacterCreationEngine:
         ).first()
 
         available_ep = 0
-        if not self.draft.is_npc:
+        if not self.draft.unlimited_ep:
             remaining_cp = (
                 self.calculate_phase_4_budget() - self.sum_phase_4_total_cost()
             )
@@ -1966,6 +1966,7 @@ class CharacterCreationEngine:
                 gender=gender,
                 country_of_origin=country_of_origin,
                 is_npc=self.draft.is_npc,
+                npc_tracks_experience=self.draft.npc_tracks_experience,
                 current_experience=available_ep,
             )
 

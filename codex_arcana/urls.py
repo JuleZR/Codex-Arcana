@@ -413,6 +413,11 @@ urlpatterns = [
         name="vampire_character_creature_action",
     ),
     path(
+        "character-creature/<int:pk>/npc/refresh/",
+        views.refresh_npc_card,
+        name="refresh_npc_card",
+    ),
+    path(
         "character-creature/<int:pk>/npc/appearance/",
         views.update_npc_card_appearance,
         name="update_npc_card_appearance",

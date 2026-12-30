@@ -1664,6 +1664,8 @@ class CharacterCreature(models.Model):
 
     @property
     def display_name(self):
+        if self.npc_id:
+            return self.npc.name
         custom_name = (self.name_override or "").strip()
         return custom_name or self.original_card_name
 

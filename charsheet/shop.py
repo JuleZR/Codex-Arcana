@@ -1529,7 +1529,7 @@ def apply_character_item_modifications(
     if charge_character_costs and (
         character_item.owner is None
         or (
-            not character_item.owner.is_npc
+            not character_item.owner.unlimited_ep
             and experience_cost > int(character_item.owner.current_experience)
         )
         or money_cost > int(character_item.owner.money)
@@ -1695,7 +1695,7 @@ def apply_character_item_modifications(
             )
             if charge_character_costs and (experience_cost or money_cost):
                 character = character_item.owner
-                if character.is_npc:
+                if character.unlimited_ep:
                     character.used_experience += experience_cost
                     experience_field = "used_experience"
                 else:

@@ -299,7 +299,7 @@ def purchase(character, path_id, value):
         raise ValidationError(
             "Ungültiger Laufbahnfortschritt oder fehlende Voraussetzungen."
         )
-    if not locked.is_npc and locked.current_experience < path.ep_cost:
+    if not locked.unlimited_ep and locked.current_experience < path.ep_cost:
         raise ValidationError("Nicht genug aktuelle EP für diese Laufbahn.")
     if step != "completion":
         # Persist the technique while retaining normal technique choices.
@@ -315,7 +315,7 @@ def purchase(character, path_id, value):
         paid_ep=path.ep_cost,
         arcane_power_increase=path.arcane_power_increase,
     )
-    if not locked.is_npc:
+    if not locked.unlimited_ep:
         locked.current_experience -= path.ep_cost
     locked.used_experience += path.ep_cost
     locked.save(update_fields=["current_experience", "used_experience"])

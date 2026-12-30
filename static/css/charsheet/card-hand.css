@@ -1198,8 +1198,9 @@
 .creature-creation-placeholder__surface .creature-creation-controls {
   box-sizing: border-box;
   width: 100%;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
-  padding: 12px 14px;
+  padding: 8px;
   border: 1px solid #b7976b;
   border-radius: 3px;
   color: #503524;
@@ -1223,9 +1224,23 @@
   pointer-events: none;
 }
 .creature-creation-placeholder__surface .creature-creation-card__form {
-  gap: 5px;
+  grid-template-columns: minmax(0, 1fr) 11em;
+  align-items: start;
+  gap: 6px;
+}
+.creature-creation-placeholder__surface .creature-creation-card__template-options {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.creature-creation-placeholder__surface .creature-creation-card__form > label,
+.creature-creation-placeholder__surface .creature-creation-card__divider {
+  display: none;
+}
+.creature-creation-placeholder__surface [data-creature-builder-url] {
+  order: 1;
 }
 .creature-creation-placeholder__surface select {
+  min-width: 0;
   height: 30px;
   padding: 3px 8px;
   border: 1px solid #84684e;
@@ -1262,10 +1277,6 @@
 }
 .creature-creation-placeholder__surface .creature-creation-card__kraft-option input {
   accent-color: #984a39;
-}
-.creature-creation-placeholder__surface .creature-creation-card__divider {
-  color: #7e6853;
-  font-size: 10px;
 }
 .creature-creation-placeholder__art {
   background:
@@ -1335,6 +1346,10 @@
 
 .card-hand__floating-card--creature:has(.creature-card--has-kp) .card-hand__card-grabber--bottom {
   right: 240px;
+}
+
+.card-hand__floating-card--creature:has([data-npc-window]) .card-hand__card-grabber--bottom {
+  left: 136px;
 }
 
 @media (max-width: 900px) {

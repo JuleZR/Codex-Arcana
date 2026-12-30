@@ -17,6 +17,25 @@ function readSchoolsState(storageKey) {
   }
 }
 
+export function syncNpcSchoolPins(root) {
+  root.querySelectorAll("[data-npc-schools]").forEach((panel) => {
+    const state = readSchoolsState(`charsheet.schoolsPanel.${panel.dataset.npcSchools}`);
+    const items = new Set(state.pinnedItemKeys);
+    const groups = new Set(state.pinnedGroupKeys);
+    let visible = false;
+    panel.querySelectorAll("[data-npc-group]").forEach((group) => {
+      let show = groups.has(group.dataset.npcGroup);
+      group.querySelectorAll("[data-npc-technique]").forEach((row) => {
+        row.hidden = !items.has(row.dataset.npcTechnique);
+        if (!row.hidden) show = true;
+      });
+      group.hidden = !show;
+      if (show) visible = true;
+    });
+    panel.hidden = !visible;
+  });
+}
+
 function saveSchoolsState(storageKey, state) {
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(state));
@@ -25,7 +44,7 @@ function saveSchoolsState(storageKey, state) {
   }
 }
 
-function setPinButtonState(button, isPinned, activeLabel, inactiveLabel) {
+export function setPinButtonState(button, isPinned, activeLabel, inactiveLabel) {
   if (!(button instanceof HTMLButtonElement)) {
     return;
   }

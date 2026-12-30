@@ -1,4 +1,4 @@
-<div class="p2_spells panel_scroll" id="sheetSpellPanel">
+<div class="p2_spells panel_scroll" id="sheetSpellPanel" data-character-id="{{ character.pk }}">
   <div class="spell_panel_header">
     <h2>Zauber</h2>
     {% if spell_panel_filter_groups %}
@@ -57,6 +57,10 @@
   </div>
 
   <div class="panel_scroll spell_scroll">
+    <div class="schools_pinned_panel" data-pinned-spells hidden>
+      <h3 class="schools_pinned_heading">Angeheftet</h3>
+      <ul class="spell_group_rows"></ul>
+    </div>
     <div class="spell_panel_groups">
       {% for group in spell_panel_groups %}
         <section class="spell_group" data-spell-group>
@@ -83,7 +87,7 @@
           </button>
           <ul class="spell_group_rows" hidden>
             {% for row in group.rows %}
-              <li data-spell-search="{{ row.name|lower }} {{ group.name|lower }} {{ row.source_label|lower }} grad {{ row.level }} {{ row.kp_cost }} kp {{ row.cost_display|lower }}">
+              <li data-spell-id="{{ row.spell_id }}" data-spell-source="{{ group.name }}" data-spell-search="{{ row.name|lower }} {{ group.name|lower }} {{ row.source_label|lower }} grad {{ row.level }} {{ row.kp_cost }} kp {{ row.cost_display|lower }}">
                 <div
                   role="button"
                   tabindex="0"
@@ -123,6 +127,10 @@
                   </span>
                   <span class="spell_cast_source{% if row.is_bonus_spell %} spell_cast_source--bonus{% elif row.is_base_spell %} spell_cast_source--base{% endif %}{% if not row.badge_label %} spell_cast_source--hidden{% endif %}">{{ row.badge_label }}</span>
                 </div>
+                <button type="button" class="school_pin_btn" data-spell-pin data-pin-label="{{ row.name }}"
+                        aria-pressed="false" aria-label="{{ row.name }} anheften" title="{{ row.name }} anheften">
+                  <span aria-hidden="true">&#x25C7;</span>
+                </button>
               </li>
             {% endfor %}
           </ul>

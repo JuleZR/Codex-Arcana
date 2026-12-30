@@ -44,7 +44,19 @@ from .core import (
 from .progression import Specialization
 
 
-class Character(models.Model):
+class CharacterExperienceMode(models.Model):
+    is_npc = models.BooleanField(default=False)
+    npc_tracks_experience = models.BooleanField(default=False)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def unlimited_ep(self):
+        return self.is_npc and not self.npc_tracks_experience
+
+
+class Character(CharacterExperienceMode):
     """A persisted player character with progression and status data."""
 
     Gender = CharacterGender
@@ -74,7 +86,6 @@ class Character(models.Model):
     appearance = models.TextField(max_length=1000, null=True, blank=True)
 
     money = models.IntegerField(default=0, validators=[MinValueValidator(0)])
-    is_npc = models.BooleanField(default=False)
     overall_experience = models.PositiveIntegerField(default=0)
     current_experience = models.PositiveIntegerField(default=0)
     used_experience = models.PositiveIntegerField(default=0)
@@ -2328,7 +2339,7 @@ class CharacterLanguage(models.Model):
         return f"{self.owner} speaks {self.language.name}{suffix}"
 
 
-class CharacterCreationDraft(models.Model):
+class CharacterCreationDraft(CharacterExperienceMode):
     """Persisted in-progress state for the character creation flow."""
 
     owner = models.ForeignKey(
@@ -2337,6 +2348,5 @@ class CharacterCreationDraft(models.Model):
         related_name="character_drafts",
     )
     race = models.ForeignKey(Race, on_delete=models.CASCADE)
-    is_npc = models.BooleanField(default=False)
     current_phase = models.PositiveIntegerField(default=1, validators=[MaxValueValidator(4)])
     state = models.JSONField(default=dict, blank=True)

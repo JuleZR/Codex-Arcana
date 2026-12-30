@@ -6,10 +6,10 @@
   {% if creature_card.holo %}data-card-holo="true" data-card-holo-kind="{{ creature_card.holo_kind|default:'creature' }}"{% endif %}
 >
   <figure class="card-art creature-creation-placeholder__art" aria-hidden="true"></figure>
-  {% if creature_card.creation_choice %}
-    <section class="creature-creation-placeholder__surface">
-      <header class="creature-creation-placeholder__title">{{ creature_card.creation_title }}</header>
+  <section class="creature-creation-placeholder__surface">
+    <header class="creature-creation-placeholder__title">{{ creature_card.creation_title }}</header>
+    {% if creature_card.creation_choice %}
       {% include "charsheet/partials/_creature_creation_controls.html" with choice=creature_card.creation_choice hide_title=True %}
-    </section>
-  {% endif %}
+    {% endif %}
+  </section>
 </article>

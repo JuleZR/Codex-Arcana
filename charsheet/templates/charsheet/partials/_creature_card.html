@@ -8,14 +8,18 @@
     class="card creature-card{% if creature_card.has_kp %} creature-card--has-kp{% endif %}{% if editable_card %} card--editable{% endif %}"
     lang="de"
     aria-label="{{ creature_card.name }} Kreaturenkarte"
-    data-creature-card-quality="{{ creature_card.quality }}"
+    {% if not creature_card.npc_id %}data-creature-card-quality="{{ creature_card.quality }}"{% endif %}
     data-creature-wound-state="{{ creature_card.wound_state|default:'active' }}"
     data-creature-wound-penalty="{{ creature_card.wound_penalty|default:0 }}"
     data-creature-can-act-while-out-of-action="{{ creature_card.can_act_while_out_of_action|yesno:'true,false' }}"
     {% if creature_card.default_image %}data-creature-card-default-image="{{ creature_card.default_image.url }}"{% endif %}
     {% if editable_card %}data-creature-card-editor{% endif %}
+    {% if creature_card.npc_id and editable_card %}
+    data-linked-npc="{{ creature_card.npc_id }}"
+    data-npc-refresh-url="{% url 'refresh_npc_card' creature_card.id %}"
+    {% endif %}
     {% if creature_card.holo %}data-card-holo="true" data-card-holo-kind="{{ creature_card.holo_kind|default:'creature' }}"{% endif %}
-    {% if creature_card.quality != "common" %}style="--card-quality-edge-color: {{ creature_card.quality_color }};"{% endif %}
+    {% if not creature_card.npc_id and creature_card.quality != "common" %}style="--card-quality-edge-color: {{ creature_card.quality_color }};"{% endif %}
 >
     <figure class="card-art{% if not creature_card.image and not creature_card.default_image %} card-art--empty{% endif %}">
         {% if creature_card.image %}
@@ -55,11 +59,23 @@
                     </svg>
                 </button>
             {% endif %}
-            <h1 class="card-title card-display-field">{{ creature_card.name }}{% if creature_card.name_suffix %} {{ creature_card.name_suffix }}{% endif %}{% if creature_card.swarm_mode_label %} · {{ creature_card.swarm_mode_label }}{% endif %}</h1>
-            {% if editable_card %}
+            <h1 class="card-title{% if not creature_card.npc_id %} card-display-field{% endif %}">{{ creature_card.name }}{% if creature_card.name_suffix %} {{ creature_card.name_suffix }}{% endif %}{% if creature_card.swarm_mode_label %} · {{ creature_card.swarm_mode_label }}{% endif %}</h1>
+            {% if editable_card and not creature_card.npc_id %}
                 <input class="card-title card-title-input card-edit-field" name="custom_name" value="{{ creature_card.custom_name|default:'' }}" placeholder="{{ creature_card.original_card_name|default:'' }}" maxlength="100" data-creature-card-field>
             {% endif %}
-            <div class="creature-card__movement" aria-label="Bewegungsraten">
+            <div class="creature-card__movement" aria-label="{% if creature_card.npc_id %}Schulen und Größenklasse{% else %}Bewegungsraten{% endif %}">
+                {% for school in creature_card.npc_school_marks %}
+                <span class="creature-card__movement-mark creature-card__movement-mark--school tooltip_target"
+                      style="--school-accent: {{ school.accent }}"
+                      aria-label="{{ school.name }} {{ school.level }}"
+                      data-tooltip="{{ school.name }} {{ school.level }}" data-tooltip-side="right">
+                    {% if school.symbol_image_url %}
+                    <img src="{{ school.symbol_image_url }}" width="18" height="18" alt="">
+                    {% else %}
+                    <span>{{ school.symbol }}</span>
+                    {% endif %}
+                </span>
+                {% endfor %}
                 <span
                     class="creature-card__movement-mark creature-card__movement-mark--mana creature-card__movement-mark--wound tooltip_target"
                     data-creature-wound-status
@@ -114,8 +130,8 @@
         {% endif %}
 
         <section class="card-typebar">
-            <span class="card-display-field">{{ creature_card.typebar_label|default:"Kreatur" }}</span>
-            {% if editable_card %}
+            <span{% if not creature_card.npc_id %} class="card-display-field"{% endif %}>{{ creature_card.typebar_label|default:"Kreatur" }}</span>
+            {% if editable_card and not creature_card.npc_id %}
                 <label class="card-typebar-edit card-edit-field" aria-label="Qualität der Kreatur">
                     <select
                         class="creature-card-quality-select"
@@ -192,14 +208,14 @@
                 {% csrf_token %}
                 <input type="hidden" name="action" value="kp_spend">
                 <input type="hidden" name="amount" value="1">
-                <button type="submit" aria-label="KP senken"{% if creature_card.damage_controls_disabled or not creature_card.adjust_damage_url %} disabled{% endif %}>−</button>
+                <button type="submit" aria-label="KP senken"{% if creature_card.damage_controls_disabled or creature_card.kp_controls_disabled or not creature_card.adjust_damage_url %} disabled{% endif %}>−</button>
             </form>
             <div class="creature-card__damage-badge"><small>{{ creature_card.npc_resource_label|default:"KP" }}</small> <span data-creature-kp-current>{{ creature_card.current_kp }}</span>/{{ creature_card.kp }}</div>
             <form method="post" action="{{ creature_card.adjust_damage_url }}" data-creature-kp-form>
                 {% csrf_token %}
                 <input type="hidden" name="action" value="kp_restore">
                 <input type="hidden" name="amount" value="1">
-                <button type="submit" aria-label="KP erhöhen"{% if creature_card.damage_controls_disabled or not creature_card.adjust_damage_url %} disabled{% endif %}>+</button>
+                <button type="submit" aria-label="KP erhöhen"{% if creature_card.damage_controls_disabled or creature_card.kp_controls_disabled or not creature_card.adjust_damage_url %} disabled{% endif %}>+</button>
             </form>
         </div>
         {% endif %}
@@ -233,17 +249,86 @@
             {% if creature_card.npc_disadvantages %}
             <div><strong>Nachteile</strong> {% for trait in creature_card.npc_disadvantages %}{{ trait.display_name|default:trait.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
             {% endif %}
-            {% if creature_card.reset_choice_url %}
-            <div class="npc-sheet__actions">
-                <a href="{% url 'character_sheet' creature_card.npc_id %}">NPC-Bogen öffnen</a>
-                <div hidden>
-                    <form id="npc-appearance-{{ creature_card.id }}" method="post" action="{% url 'update_npc_card_appearance' creature_card.id %}" class="creature-creation-card__form" data-npc-appearance data-sheet-action data-ajax-only>
-                        {% csrf_token %}
-                    </form>
+            {% if creature_card.npc_combat_schools %}
+            <div class="npc-sheet__schools" data-npc-schools="{{ creature_card.npc_id }}" hidden>
+                <strong>Kampfschulen</strong>
+                {% for school in creature_card.npc_combat_schools %}
+                <div data-npc-group="group:{{ school.name|slugify }}" hidden>
+                    <div class="npc-sheet__group">{{ school.name }} {{ school.level }}</div>
+                    {% for row in school.rows %}
+                    <div class="npc-sheet__entry tooltip_target" data-npc-technique="technique:{{ row.technique_id|default:row.entry_name|slugify }}" hidden
+                         data-tooltip-mode="card" data-tooltip-card-variant="technique"
+                         data-tooltip-title="{{ row.tooltip_title|default:row.entry_name }}"
+                         data-tooltip-subtitle="{{ row.tooltip_subtitle|default:school.name }}"
+                         data-tooltip-card-key="npc:{{ creature_card.npc_id }}:{% if row.tooltip_card_key %}{{ row.tooltip_card_key }}{% else %}technique:{{ row.technique_id|default:row.entry_name|slugify }}{% endif %}"
+                         data-tooltip-image="{{ row.school_symbol_image_url|default:school.symbol_image_url }}"
+                         data-tooltip-image-layout="header" data-tooltip-accent="{{ school.accent }}"
+                         data-tooltip="{{ row.tooltip_text|default:row.description|default:'Keine Beschreibung' }}">
+                        <b>{{ row.level_label|default:row.level }}</b><span>{{ row.entry_name }}</span>
+                    </div>
+                    {% endfor %}
                 </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if creature_card.npc_spells %}
+            <div class="npc-sheet__spells" data-npc-spells="{{ creature_card.npc_id }}" hidden>
+                <strong>Zauber</strong>
+                {% for spell in creature_card.npc_spells %}
+                <div class="npc-sheet__entry tooltip_target" data-npc-spell="{{ spell.spell_id }}" hidden
+                     data-tooltip-mode="card" data-tooltip-card-variant="spell"
+                     data-tooltip-title="{{ spell.name }}" data-tooltip-subtitle="{{ spell.owner_name }}"
+                     data-tooltip-image="{{ spell.owner_symbol_image_url }}" data-tooltip-accent="{{ spell.owner_accent }}"
+                     data-tooltip="{{ spell.tooltip_text|default:spell.description }}">
+                    <b aria-label="Grad {{ spell.grade_label }}">{{ spell.grade_label }}</b>
+                    <span>{{ spell.name }}</span>
+                    <small>{{ spell.cost_display }}</small>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if creature_card.npc_weapons %}
+            <strong>Waffen</strong>
+            <div class="npc-sheet__weapon-scroll" tabindex="0" role="region" aria-label="Waffentabelle">
+            <table class="npc-sheet__weapons" aria-label="Waffen">
+                <thead>
+                    <tr><th>Waffe</th><th>Schaden</th><th title="Fertigkeit mit Belastung">Fertigkeit</th><th title="Schadensmodifikator">Mod.</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in creature_card.npc_weapons %}
+                    <tr class="npc-sheet__weapon">
+                        <th scope="row">{{ row.weapon_display_name }}{% if row.weapon_profile_name %} · {{ row.weapon_profile_name }}{% endif %}</th>
+                        <td>{{ row.damage|default:"–" }}</td>
+                        <td>{% if row.maneuver_attribute_label != "-" %}{{ row.maneuver_attribute_label }} {% endif %}{{ row.maneuver_with_bel_display }}</td>
+                        <td class="tooltip_target" data-tooltip="{{ row.calculation_tooltip }}">{{ row.dmg_mod_display }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="4">
+                            <div class="npc-sheet__weapon-details">
+                                {% if row.mode_label %}<span>{{ row.mode_label }}</span>{% endif %}
+                                {% if row.size_class %}<span>GK <b>{{ row.size_class }}</b></span>{% endif %}
+                                {% if row.min_attribute_label %}<span>MS <b>{{ row.min_attribute_label }}</b></span>{% endif %}
+                                {% if row.range_label and row.range_label != "-" %}<span>RW <b>{{ row.range_label }}</b></span>{% endif %}
+                                {% if row.reload_time %}<span>Ladezeit <b>{{ row.reload_time }}</b></span>{% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
             </div>
             {% endif %}
         </section>
+        {% if creature_card.reset_choice_url %}
+        <footer class="creature-card__power-footer">
+            <a href="{% url 'character_sheet' creature_card.npc_id %}" target="_blank" rel="noopener" data-npc-window>NPC-Bogen öffnen</a>
+        </footer>
+        <div hidden>
+            <form id="npc-appearance-{{ creature_card.id }}" method="post" action="{% url 'update_npc_card_appearance' creature_card.id %}" class="creature-creation-card__form" data-npc-appearance data-sheet-action data-ajax-only>
+                {% csrf_token %}
+            </form>
+        </div>
+        {% endif %}
         {% else %}
         <section class="card-rules creature-card__rules" aria-label="Kreaturenwerte">
             <div class="creature-card__epitaph">

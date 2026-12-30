@@ -1637,6 +1637,19 @@ span.card-aspect-placeholder {
     text-shadow: none;
 }
 
+.creature-card__movement-mark--school {
+    border-color: #312820;
+    background: radial-gradient(circle at 40% 30%, #fff8df88, transparent 80%),
+        var(--school-accent);
+}
+
+.creature-card__movement-mark--school img {
+    display: block;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+}
+
 .creature-card__movement-mark--size span {
     transform: translateY(0.5px) scaleX(0.96);
 }
@@ -1730,6 +1743,14 @@ span.card-aspect-placeholder {
 
 .creature-card__power-footer span { overflow: hidden; text-overflow: ellipsis; }
 
+.creature-card__power-footer a {
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .creature-builder-dialog {
     position: fixed;
     inset: 0;
@@ -1759,46 +1780,31 @@ span.card-aspect-placeholder {
 .creature-card .npc-sheet {
     gap: 7px;
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
     font: 13px/1.3 Georgia, serif;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
 
-.npc-sheet__actions, .npc-sheet__skills > span {
+.npc-sheet__skills > span {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 6px;
 }
 
-.npc-sheet__actions {
-    border-top: 1px solid #72472055;
-    padding-top: 6px;
-    font-size: 12px;
-}
-
-.npc-sheet > strong {
+.npc-sheet > strong, .npc-sheet__schools > strong, .npc-sheet__spells > strong {
     display: flex;
     align-items: center;
     gap: 8px;
     font: 700 13px "Cinzel", Georgia, serif;
 }
 
-.npc-sheet > strong::after {
+.npc-sheet > strong::after, .npc-sheet__schools > strong::after, .npc-sheet__spells > strong::after {
     content: "";
     flex: 1;
     height: 1px;
     background: linear-gradient(90deg, #72472080, transparent);
-}
-
-.npc-sheet__actions a, .npc-sheet__actions button {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: #71341e;
-    text-decoration: underline;
-    cursor: pointer;
-    font: inherit;
 }
 
 .npc-sheet__stats, .npc-sheet__attributes, .npc-sheet__skills {
@@ -1842,6 +1848,108 @@ span.card-aspect-placeholder {
     padding-bottom: 2px;
 }
 
+.npc-sheet__schools[hidden], .npc-sheet__schools [hidden],
+.npc-sheet__spells[hidden], .npc-sheet__spells [hidden] {
+    display: none;
+}
+
+.npc-sheet__schools .npc-sheet__group {
+    margin-top: 6px;
+}
+
+.npc-sheet__group {
+    padding: 3px 6px;
+    background: #72472014;
+    color: #59432c;
+    font: 600 12px/1.3 "Segoe UI", sans-serif;
+}
+
+.npc-sheet .npc-sheet__entry:not([hidden]) {
+    display: grid;
+    grid-template-columns: 2em minmax(0, 1fr);
+    align-items: baseline;
+    gap: 5px;
+    padding: 3px 4px;
+    border-bottom: 1px dotted #72472055;
+}
+
+.npc-sheet__entry b {
+    text-align: center;
+    color: #602e1b;
+}
+
+.npc-sheet .npc-sheet__spells .npc-sheet__entry:not([hidden]) {
+    grid-template-columns: 2em minmax(0, 1fr) fit-content(40%);
+}
+
+.npc-sheet__spells small {
+    text-align: right;
+    font: 600 11px/1.3 "Segoe UI", sans-serif;
+}
+
+.npc-sheet__weapon-scroll {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #72472080 transparent;
+    border: 1px solid #72472040;
+    border-radius: 5px;
+    background: #fff6df35;
+}
+
+.npc-sheet__weapons {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    font: 12px/1.3 "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.npc-sheet__weapons :is(th, td) {
+    text-align: center;
+    padding: 4px 6px;
+}
+
+.npc-sheet__weapons th:first-child {
+    text-align: left;
+}
+
+.npc-sheet__weapon > :is(th, td) {
+    border-top: 1px solid #72472045;
+    padding-block: 6px 0;
+    font-weight: 600;
+}
+
+.npc-sheet__weapon th {
+    font: bold 13px Georgia, serif;
+}
+
+.npc-sheet__weapons thead {
+    background: #7247201c;
+    color: #59432c;
+    font-size: 11px;
+}
+
+.npc-sheet__weapon-details {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: #59432c;
+    font-size: 11px;
+}
+
+.npc-sheet__weapon-details span + span {
+    border-left: 1px solid #72472050;
+    padding-left: 8px;
+}
+
+.npc-sheet__weapon-details b {
+    color: #241a10;
+    font-weight: 600;
+}
+
+.npc-sheet__weapon td:last-child,
 .npc-sheet__skills b {
     font-variant-numeric: tabular-nums;
     color: #602e1b;
@@ -2299,6 +2407,10 @@ span.card-aspect-placeholder {
     text-decoration-thickness: 1px;
     text-underline-offset: 2px;
     text-decoration-color: rgba(23, 18, 13, 0.34);
+}
+
+.creature-card:has(.npc-sheet) .tooltip_target {
+    text-decoration: none;
 }
 
 .creature-card__wounds {

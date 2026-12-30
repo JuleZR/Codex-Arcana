@@ -1,7 +1,45 @@
 import { applySheetPartials } from "./partial_updates.js";
 import { getCsrfToken } from "./utils.js";
+import { setPinButtonState } from "./schools_panel.js?v=20261230-spell-pins";
 
 const SPELL_PANEL_STATE_KEY = "charsheet:spell-panel-state";
+const SPELL_PIN_PREFIX = "charsheet.spellPins.";
+
+function readSpellPins(characterId) {
+  try {
+    const ids = JSON.parse(localStorage.getItem(SPELL_PIN_PREFIX + characterId) || "[]");
+    return Array.isArray(ids) ? [...new Set(ids.map(String))] : [];
+  } catch {
+    return [];
+  }
+}
+
+export function syncNpcSpellPins(root) {
+  root.querySelectorAll("[data-npc-spells]").forEach((section) => {
+    const pins = readSpellPins(section.dataset.npcSpells);
+    const rows = new Map(Array.from(section.querySelectorAll("[data-npc-spell]"), (row) => {
+      row.hidden = true;
+      return [row.dataset.npcSpell, row];
+    }));
+    section.hidden = true;
+    for (const id of pins) {
+      const row = rows.get(id);
+      if (!row) continue;
+      section.appendChild(row);
+      row.hidden = false;
+      section.hidden = false;
+    }
+  });
+}
+
+window.addEventListener("storage", (event) => {
+  if (event.key !== null && !event.key.startsWith(SPELL_PIN_PREFIX)) return;
+  syncNpcSpellPins(document);
+  const panel = document.getElementById("sheetSpellPanel");
+  if (panel && (!event.key || event.key === SPELL_PIN_PREFIX + panel.dataset.characterId)) {
+    panel.dispatchEvent(new Event("spell-pins-changed"));
+  }
+});
 
 function normalizeText(value) {
   return String(value || "").trim().toLowerCase();
@@ -80,8 +118,11 @@ function applySpellFilter(input, rows, groups, selectedSchools = null, schoolNam
 
   rows.forEach((row) => {
     const haystack = normalizeText(row.getAttribute("data-spell-search"));
-    row.hidden = needle ? !haystack.includes(needle) : false;
+    row.hidden = (schoolFilterActive && !selectedSchoolSet.has(row.dataset.spellSource))
+      || !haystack.includes(needle);
   });
+  const pinned = input?.closest("#sheetSpellPanel")?.querySelector("[data-pinned-spells]");
+  if (pinned) pinned.hidden = !pinned.querySelector("[data-spell-id]:not([hidden])");
 
   groups.forEach((group) => {
     const btn = group.querySelector("[data-spell-group-toggle]");
@@ -92,7 +133,7 @@ function applySpellFilter(input, rows, groups, selectedSchools = null, schoolNam
     const groupName = String(btn?.getAttribute("data-spell-group-name") || "").trim();
     const schoolMatches = !schoolFilterActive || selectedSchoolSet.has(groupName);
 
-    if (!schoolMatches) {
+    if (!schoolMatches || !rowList.childElementCount) {
       group.hidden = true;
       group.classList.remove("is-filter-result");
       if (btn instanceof HTMLElement) {
@@ -189,6 +230,34 @@ export function initSpellPanel() {
     .filter((value) => value && value !== "all");
   const groups = Array.from(panel.querySelectorAll("[data-spell-group]"));
   const rows = Array.from(panel.querySelectorAll("[data-spell-search]"));
+  const pinnedList = panel.querySelector("[data-pinned-spells] ul");
+  const placeholders = new Map();
+  const byId = new Map(rows.map((row) => [row.dataset.spellId, row]));
+  let pins = readSpellPins(panel.dataset.characterId);
+  const applyPins = () => {
+    if (!pinnedList) return;
+    for (const row of rows) {
+      const pinned = pins.includes(row.dataset.spellId);
+      const button = row.querySelector("[data-spell-pin]");
+      const name = button.dataset.pinLabel;
+      setPinButtonState(button, pinned, `${name} loslösen`, `${name} anheften`);
+      if (!pinned && placeholders.has(row)) {
+        placeholders.get(row).replaceWith(row);
+        placeholders.delete(row);
+      }
+    }
+    for (const id of pins) {
+      const row = byId.get(id);
+      if (!row) continue;
+      if (!placeholders.has(row)) {
+        const marker = document.createComment("spell-pin");
+        row.before(marker);
+        placeholders.set(row, marker);
+      }
+      pinnedList.appendChild(row);
+    }
+  };
+  applyPins();
   const storedState = loadSpellPanelState();
   const initialSchoolFilters = storedState.hasSchoolFilters
     ? storedState.schoolFilters
@@ -235,6 +304,33 @@ export function initSpellPanel() {
     syncSchoolFilterButtons();
     saveSpellPanelState({ filterInput, schoolFilters: activeSchoolFilters, groups });
   };
+
+  const refreshPins = () => {
+    if (!filterInput?.value.trim() && isAllSchoolsSelected(activeSchoolFilters, schoolNames)) {
+      storedState.expandedGroups = groups
+        .filter((group) => !group.querySelector(".spell_group_rows").hidden)
+        .map((group) => group.querySelector("[data-spell-group-toggle]").dataset.spellGroupName);
+    }
+    applyPins();
+    applyCurrentFilters();
+  };
+  panel.addEventListener("spell-pins-changed", () => {
+    pins = readSpellPins(panel.dataset.characterId);
+    refreshPins();
+  });
+  panel.querySelectorAll("[data-spell-pin]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const id = button.closest("[data-spell-id]").dataset.spellId;
+      pins = pins.includes(id) ? pins.filter((key) => key !== id) : [id, ...pins];
+      try {
+        localStorage.setItem(SPELL_PIN_PREFIX + panel.dataset.characterId, JSON.stringify(pins));
+      } catch {
+        // Keep pins usable until the panel is replaced.
+      }
+      refreshPins();
+    });
+  });
 
   syncSchoolFilterButtons();
 

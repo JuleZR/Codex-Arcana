@@ -77,14 +77,14 @@
               <form method="post" class="character_form">
                 {% csrf_token %}
                 <input type="hidden" name="archetype_slug" value="{{ archetype_confirmation.slug }}">
-                <input type="hidden" name="character_type" value="{% if is_npc %}npc{% else %}player{% endif %}">
+                <input type="hidden" name="character_type" value="{% if npc_tracks_experience %}npc_ep{% elif is_npc %}npc{% else %}player{% endif %}">
                 <h1>Archetyp wirklich übernehmen?</h1>
-                <p>„{{ archetype_confirmation.name }}“ wird mit den vorgegebenen Werten direkt als {% if is_npc %}NPC{% else %}Spielercharakter{% endif %} erstellt. Anschließend öffnet sich der Charakterbogen.</p>
+                <p>„{{ archetype_confirmation.name }}“ wird mit den vorgegebenen Werten direkt als {% if npc_tracks_experience %}NPC mit normaler EP-Führung{% elif is_npc %}NPC{% else %}Spielercharakter{% endif %} erstellt. Anschließend öffnet sich der Charakterbogen.</p>
                 <label for="archetypeCharacterName">Charaktername</label>
                 <input id="archetypeCharacterName" name="archetype_character_name" value="{{ archetype_character_name }}" class="dashboard_input" maxlength="100" required>
                 {% if archetype_confirmation.description %}<p>{{ archetype_confirmation.description }}</p>{% endif %}
                 <div class="form_actions">
-                  <button type="submit" name="action" value="confirm_archetype" class="dashboard_button dashboard_button--primary">Jetzt als {% if is_npc %}NPC{% else %}Spielercharakter{% endif %} erstellen</button>
+                  <button type="submit" name="action" value="confirm_archetype" class="dashboard_button dashboard_button--primary">Jetzt als {% if npc_tracks_experience %}NPC mit normaler EP-Führung{% elif is_npc %}NPC{% else %}Spielercharakter{% endif %} erstellen</button>
                   <a href="{% url 'create_character' %}" class="dashboard_button">Abbrechen</a>
                 </div>
               </form>
@@ -135,7 +135,7 @@
                         <td class="value" colspan="2">{% if draft_phase == 2 %}<select class="dashboard_input creation_sheet_control" id="creationCountryOfOrigin" name="country_of_origin" required>{% for country in countries %}<option value="{{ country.id }}"{% if country.id == meta.country_of_origin %} selected{% endif %}>{{ country.name }}</option>{% endfor %}</select>{% else %}{{ country_name }}{% endif %}</td>
                         <td class="label">Muttersprache</td><td class="value" colspan="2" id="creationNativeLanguage">{{ native_language_display }}</td>
                       </tr>
-                      {% if not draft.is_npc %}<tr><td class="label"><label for="startingExperience">Erfahrungsstufe</label></td><td class="value" colspan="2"><select class="dashboard_input creation_sheet_control" id="startingExperience" name="starting_experience">{% for points, label in starting_experience_levels %}<option value="{{ points }}"{% if points == starting_experience %} selected{% endif %}>{{ label }} — +{{ points }} EP</option>{% endfor %}</select></td><td class="value creation_identity_note" colspan="3">Start-EP stehen nach der Erschaffung zur Verfügung.</td></tr>{% endif %}
+                      {% if not draft.unlimited_ep %}<tr><td class="label"><label for="startingExperience">Erfahrungsstufe</label></td><td class="value" colspan="2"><select class="dashboard_input creation_sheet_control" id="startingExperience" name="starting_experience">{% for points, label in starting_experience_levels %}<option value="{{ points }}"{% if points == starting_experience %} selected{% endif %}>{{ label }} — +{{ points }} EP</option>{% endfor %}</select></td><td class="value creation_identity_note" colspan="3">Start-EP stehen nach der Erschaffung zur Verfügung.</td></tr>{% endif %}
                     </tbody></table>
                   </div></div></div>
                 </section>
@@ -553,7 +553,7 @@
                         <p id="intLanguageSlots" class="phase_points_value">0</p>
                       </article>
                     {% endif %}
-                    <article class="phase_points_card phase4_points_rest_remaining"{% if not draft.is_npc %} title="Übrige CP werden beim Finalisieren 1:1 als verfügbare EP gutgeschrieben. Die Gesamt-EP bleiben unverändert."{% endif %}>
+                    <article class="phase_points_card phase4_points_rest_remaining"{% if not draft.unlimited_ep %} title="Übrige CP werden beim Finalisieren 1:1 als verfügbare EP gutgeschrieben. Die Gesamt-EP bleiben unverändert."{% endif %}>
                       <h4>Gesamtbudget-Rest</h4>
                       <p id="phase4RestRemainingValue" class="phase_points_value">-</p>
                     </article>
@@ -983,7 +983,7 @@
                       <tr class="char_info_row_title"><td class="char_title" colspan="6"><div class="char_info_title_wrap"><h1 id="creationIdentityTitle">Geburt einer Legende – Charaktererschaffung</h1><span>Charakterinformation</span></div></td></tr>
                       <tr><td class="label"><label for="{{ form.name.id_for_label }}">Name</label></td><td class="value" colspan="5">{{ form.name }}{% if form.name.errors %}<span class="form_error">{{ form.name.errors|striptags }}</span>{% endif %}</td></tr>
                       <tr>
-                        <td class="label"><label for="characterType">Charaktertyp</label></td><td class="value"><select class="dashboard_input" id="characterType" name="character_type"><option value="player"{% if not is_npc %} selected{% endif %}>Spielercharakter</option><option value="npc"{% if is_npc %} selected{% endif %}>NPC</option></select></td>
+                        <td class="label"><label for="characterType">Charaktertyp</label></td><td class="value"><select class="dashboard_input" id="characterType" name="character_type"><option value="player"{% if not is_npc %} selected{% endif %}>Spielercharakter</option><option value="npc"{% if is_npc and not npc_tracks_experience %} selected{% endif %}>NPC</option><option value="npc_ep"{% if npc_tracks_experience %} selected{% endif %}>NPC mit normaler EP-Führung</option></select></td>
                         <td class="label"><label for="{{ form.race.id_for_label }}">Rasse</label></td><td class="value">{{ form.race }}{% if form.race.errors %}<span class="form_error">{{ form.race.errors|striptags }}</span>{% endif %}</td>
                         <td class="label"><label for="{{ form.gender.id_for_label }}">Geschlecht</label></td><td class="value">{{ form.gender }}{% if form.gender.errors %}<span class="form_error">{{ form.gender.errors|striptags }}</span>{% endif %}</td>
                       </tr>

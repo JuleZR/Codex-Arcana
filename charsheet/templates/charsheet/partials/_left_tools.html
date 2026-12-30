@@ -30,7 +30,7 @@
           <span class="left-tools__icon_frame"><span class="left-tools__icon_symbol">{% include "charsheet/partials/_left_tools_icon.html" with icon="money" only %}</span></span>
           <span class="left-tools__icon_label">Geld</span>
         </button>
-        {% if not character.is_npc %}<button type="button" class="left-tools__icon_btn left-tools__resource-trigger" data-resource-target="leftToolsExperience" aria-controls="leftToolsExperience" aria-expanded="false" aria-label="Erfahrung ändern" title="Erfahrung">
+        {% if not character.unlimited_ep %}<button type="button" class="left-tools__icon_btn left-tools__resource-trigger" data-resource-target="leftToolsExperience" aria-controls="leftToolsExperience" aria-expanded="false" aria-label="Erfahrung ändern" title="Erfahrung">
           <span class="left-tools__icon_frame"><span class="left-tools__icon_symbol">{% include "charsheet/partials/_left_tools_icon.html" with icon="experience" only %}</span></span>
           <span class="left-tools__icon_label">EP</span>
         </button>{% endif %}
@@ -59,7 +59,7 @@
           </form>
         </section>
 
-        {% if not character.is_npc %}<section class="left-tools__group left-tools__group--resource" id="leftToolsExperience" aria-label="Erfahrung">
+        {% if not character.unlimited_ep %}<section class="left-tools__group left-tools__group--resource" id="leftToolsExperience" aria-label="Erfahrung">
           <h3>Erfahrung</h3>
           <button type="button" class="left-tools__resource-close" data-resource-close aria-label="Erfahrungsmenü schließen">{% include "charsheet/partials/_left_tools_icon.html" with icon="close" only %}</button>
           <form method="post" action="{% url 'adjust_experience' character.id %}" class="left-tools__form" data-sheet-action data-reset-after-success>

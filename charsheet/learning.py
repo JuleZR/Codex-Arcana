@@ -1589,7 +1589,9 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
     if total_cost == 0 and not has_ep_changes and not has_progression_inputs and not has_magic_selections:
         return "info", "Keine Lernkosten erkannt."
 
-    if not character.is_npc and total_cost > int(character.current_experience):
+    if not character.unlimited_ep and total_cost > int(
+        character.current_experience
+    ):
         return "error", "Nicht genug aktuelle EP fuer diese Lernkosten."
 
     lesson_summary = {"learned": 0, "unlearned": 0}
@@ -1975,7 +1977,9 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                         available_by_source[str(row["slot_source_key"])] -= 1
                     elif str(row.get("filter_source_key", "")).startswith("school:"):
                         total_cost += 2
-                if not character.is_npc and total_cost > int(character.current_experience):
+                if not character.unlimited_ep and total_cost > int(
+                    character.current_experience
+                ):
                     raise LearningSubmissionError("Nicht genug aktuelle EP fuer diese Lernkosten.")
                 selected_spell_ids = magic_spell_selection.union(arcane_free_spell_selection)
                 known_spell_ids = set(CharacterSpell.objects.filter(character=character).values_list("spell_id", flat=True))
@@ -2210,13 +2214,13 @@ def _process_locked_learning_submission(character: Character, post_data) -> tupl
                 )
                 lesson_summary["learned"] += 1
 
-            if not character.is_npc and total_cost > int(
+            if not character.unlimited_ep and total_cost > int(
                 character.current_experience
             ):
                 raise LearningSubmissionError(
                     "Nicht genug aktuelle EP für diese Lernkosten."
                 )
-            if character.is_npc:
+            if character.unlimited_ep:
                 character.used_experience = max(
                     0,
                     int(character.used_experience) + total_cost,

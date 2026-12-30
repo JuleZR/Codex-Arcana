@@ -1373,6 +1373,7 @@ def export_account_data(request):
                 "is_archived": character.is_archived,
                 "money": character.money,
                 "is_npc": character.is_npc,
+                "npc_tracks_experience": character.npc_tracks_experience,
                 "overall_experience": character.overall_experience,
                 "current_experience": character.current_experience,
                 "used_experience": character.used_experience,
@@ -1797,6 +1798,9 @@ def _build_sheet_context_for_request(
         )
     context = build_character_sheet_context(
         character,
+        npc_adjustments=lambda pk: _temporary_attribute_adjustments(
+            request, pk,
+        ),
         close_learn_window_once=close_learn_window_once,
         read_only=read_only,
         sl_effect_group_id=sl_effect_group_id,
@@ -2228,7 +2232,7 @@ def _character_dashboard_state(character: Character) -> dict[str, str]:
         condition = f"Wundstufe: {wound_stage}"
     experience = (
         f"{character.used_experience} EP verwendet"
-        if character.is_npc
+        if character.unlimited_ep
         else f"{character.current_experience} / {character.overall_experience} EP"
     )
     return {
@@ -2635,7 +2639,7 @@ def character_sheet_external_refresh(request, character_id: int):
                 request,
                 context,
                 ("secondary_page",)
-                if refresh_scope == "magic"
+                if refresh_scope in {"magic", "npc-resources"}
                 else SHEET_MAIN_PARTIAL_KEYS,
             ),
         }
@@ -3535,7 +3539,7 @@ def dashboard(
         total_money=Sum("money"),
         total_current_experience=Sum(
             "current_experience",
-            filter=Q(is_npc=False),
+            filter=Q(is_npc=False) | Q(npc_tracks_experience=True),
         ),
     )
     character_rows = [
@@ -4393,6 +4397,11 @@ def _posted_creation_target_choices(post, prefix, trait, instance_key=None):
 @login_required
 def create_character(request):
     """Create one character through the phase-based draft engine."""
+    character_type = request.POST.get("character_type", "player")
+    type_fields = {
+        "is_npc": character_type in ("npc", "npc_ep"),
+        "npc_tracks_experience": character_type == "npc_ep",
+    }
     draft_id = request.GET.get("draft") or request.POST.get("draft_id")
     draft = None
     if draft_id:
@@ -4463,7 +4472,7 @@ def create_character(request):
         draft = CharacterCreationDraft.objects.create(
             owner=request.user, race=template.race,
             state=deepcopy(template.state), current_phase=1,
-            is_npc=request.POST.get("character_type") == "npc",
+            **type_fields,
         )
         return redirect(f"{reverse_lazy('create_character')}?draft={draft.id}")
 
@@ -4480,7 +4489,6 @@ def create_character(request):
                 "Der Archetyp ist nicht mehr verfügbar oder ungültig.",
             )
             return redirect("create_character")
-        is_npc = request.POST.get("character_type") == "npc"
         if action == "use_archetype":
             base_name = archetype["state"]["meta"]["name"]
             name = base_name
@@ -4494,7 +4502,7 @@ def create_character(request):
             return render(request, "charsheet/create_character.html", {
                 "archetype_confirmation": archetype,
                 "archetype_character_name": name,
-                "is_npc": is_npc,
+                **type_fields,
             })
         try:
             state = deepcopy(archetype["state"])
@@ -4517,7 +4525,7 @@ def create_character(request):
                 archetype_draft = CharacterCreationDraft.objects.create(
                     owner=request.user, race=archetype["race"],
                     state=state,
-                    is_npc=is_npc, current_phase=4,
+                    current_phase=4, **type_fields,
                 )
                 engine = CharacterCreationEngine(archetype_draft)
                 invalid_sections = []
@@ -4576,7 +4584,7 @@ def create_character(request):
                 draft = CharacterCreationDraft.objects.create(
                     owner=request.user,
                     race=form.cleaned_data["race"],
-                    is_npc=request.POST.get("character_type") == "npc",
+                    **type_fields,
                     current_phase=1,
                     state={
                         "meta": {
@@ -4688,11 +4696,12 @@ def create_character(request):
                     state["meta"] = meta
                     state["phase_2"] = phase_2
                     draft.race = form.cleaned_data["race"]
-                    draft.is_npc = (
-                        request.POST.get("character_type") == "npc"
-                    )
+                    draft.is_npc = type_fields["is_npc"]
+                    draft.npc_tracks_experience = type_fields[
+                        "npc_tracks_experience"
+                    ]
                     draft.state = state
-                    draft.save(update_fields=["race", "is_npc", "state"])
+                    draft.save(update_fields=["race", *type_fields, "state"])
                     return redirect(
                         f"{reverse_lazy('create_character')}?draft={draft.id}"
                     )
@@ -4717,7 +4726,7 @@ def create_character(request):
                             request.POST.get("starting_experience")
                         )
                     ),
-                    "is_npc": request.POST.get("character_type") == "npc",
+                    **type_fields,
                     "countries": list(Country.objects.order_by("name")),
                     "country_language_config": {},
                 },
@@ -5254,7 +5263,7 @@ def create_character(request):
                         request.POST.get("starting_experience")
                     )
                 ),
-                "is_npc": request.POST.get("character_type") == "npc",
+                **type_fields,
                 "countries": countries,
                 "country_language_config": country_language_config,
             },
@@ -5838,6 +5847,7 @@ def create_character(request):
             ),
             "form": basics_form,
             "is_npc": draft.is_npc,
+            "npc_tracks_experience": draft.npc_tracks_experience,
             "draft_phase": draft.current_phase,
             "meta": meta,
             "creation_section_label": CREATION_SECTION_LABELS.get(
@@ -5845,7 +5855,9 @@ def create_character(request):
                 CREATION_SECTION_LABELS[1],
             ),
             "character_type_label": (
-                "NPC" if draft.is_npc else "Spielercharakter"
+                "NPC mit normaler EP-Führung"
+                if draft.npc_tracks_experience
+                else "NPC" if draft.is_npc else "Spielercharakter"
             ),
             "gender_label": dict(Character.Gender.choices).get(
                 meta.get("gender"),
@@ -6975,6 +6987,56 @@ def update_carry_load_state(request, character_id: int):
     return JsonResponse({"ok": True, "enabled": character.carry_load_enabled})
 
 
+@transaction.atomic
+def _adjust_npc_card_resource(request, card, action, amount):
+    """Apply card deltas to the linked character, never to the card copy."""
+    from .engine.vampire_engine import VampireRules
+
+    npc = get_object_or_404(
+        Character.objects.select_for_update(),
+        pk=card.npc_id, owner=request.user, is_npc=True,
+        npc_cards__pk=card.pk, npc_cards__active=True,
+    )
+    engine = npc.get_engine(
+        runtime_attribute_adjustments=_temporary_attribute_adjustments(
+            request, npc.pk,
+        ),
+    )
+    vampire = VampireRules(npc)
+    if action in {"kp_spend", "kp_restore"}:
+        maximum = max(0, engine.calculate_arcane_power())
+        if vampire.is_vampire() or maximum == float("inf"):
+            return JsonResponse({"ok": False}, status=400)
+        current = npc.current_arcane_power
+        current = maximum if current is None else min(maximum, max(0, current))
+        delta = amount if action == "kp_restore" else -amount
+        npc.current_arcane_power = min(maximum, max(0, current + delta))
+        npc.save(update_fields=["current_arcane_power"])
+    elif action in {"damage", "heal"}:
+        if action == "heal":
+            npc.heal_life_points(amount)
+        else:
+            npc.adjust_damage(
+                damage_type="B", action=action, amount=amount,
+                stun_max=max(1, max(engine.wound_thresholds(), default=0)),
+            )
+        npc.save(update_fields=[
+            "current_stun_damage", "current_lethal_damage",
+        ])
+        if vampire.is_vampire():
+            vampire.evaluate_life_state()
+    else:
+        return JsonResponse({"ok": False}, status=400)
+
+    if not _is_partial_request(request):
+        return redirect("character_sheet", character_id=card.owner_id)
+    return JsonResponse({
+        "ok": True, "npcId": npc.pk,
+        "current_damage": npc.current_damage,
+        "current_kp": npc.current_arcane_power,
+    })
+
+
 @login_required
 @require_POST
 def adjust_creature_damage(request, pk: int):
@@ -6985,6 +7047,11 @@ def adjust_creature_damage(request, pk: int):
         amount = max(1, int(request.POST.get("amount", "1")))
     except (TypeError, ValueError):
         amount = 1
+
+    if character_creature.npc_id:
+        return _adjust_npc_card_resource(
+            request, character_creature, action, amount,
+        )
 
     if action in {"kp_spend", "kp_restore"}:
         engine = CreatureEngine(character_creature)
@@ -7354,11 +7421,16 @@ def _render_creature_training_payload(
     if card.npc_id:
         if card.npc.owner_id != request.user.pk or not card.npc.is_npc:
             raise Http404
-        card_context = build_npc_card_context(card)
+        card_context = build_npc_card_context(
+            card, adjustments=_temporary_attribute_adjustments(
+                request, card.npc_id,
+            ),
+        )
     else:
         card_context = CreatureEngine(card).card_context()
     inventory_item_name = ""
-    if card.source_character_item_id:
+    source_item_id = None if card.npc_id else card.source_character_item_id
+    if source_item_id:
         source_item = CharacterItem.objects.select_related("item").get(pk=card.source_character_item_id)
         inventory_item_name = ItemEngine(source_item).get_name()
     if not card.npc_id:
@@ -7390,11 +7462,17 @@ def _render_creature_training_payload(
         "ok": True,
         "cardKey": f"creature-{card.pk}",
         "cardTitle": card_context["name"],
-        "sourceCharacterItemId": card.source_character_item_id or "",
+        "sourceCharacterItemId": source_item_id or "",
         "inventoryItemName": inventory_item_name,
-        "inventoryItemQuality": card_context["quality"] if card.source_character_item_id else "",
-        "inventoryItemQualityLabel": card_context["quality_label"] if card.source_character_item_id else "",
-        "inventoryItemQualityColor": card_context["quality_color"] if card.source_character_item_id else "",
+        "inventoryItemQuality": (
+            card_context["quality"] if source_item_id else ""
+        ),
+        "inventoryItemQualityLabel": (
+            card_context["quality_label"] if source_item_id else ""
+        ),
+        "inventoryItemQualityColor": (
+            card_context["quality_color"] if source_item_id else ""
+        ),
         "cardHtml": render_to_string(
             "charsheet/partials/_creature_card.html",
             {"creature_card": card_context},
@@ -7613,7 +7691,7 @@ def update_character_creature_swarm(request, pk: int):
 
 def _update_card_appearance(request, card, base_creature, engine=None):
     card_update_fields = []
-    if "custom_name" in request.POST:
+    if not card.npc_id and "custom_name" in request.POST:
         default_name = card.original_card_name
         custom_name = str(request.POST.get("custom_name", ""))[:100].strip()
         card.name_override = custom_name if custom_name and custom_name != default_name else ""
@@ -7632,20 +7710,22 @@ def _update_card_appearance(request, card, base_creature, engine=None):
             current_image.delete(save=False)
         setattr(card, image_field, None)
         card_update_fields.append(image_field)
-    elif _save_cropped_card_image(card, image_field, cropped_image, card.name_override or base_creature.name):
+    elif _save_cropped_card_image(
+        card, image_field, cropped_image,
+        base_creature.name if card.npc_id
+        else card.name_override or base_creature.name,
+    ):
         card_update_fields.append(image_field)
     elif request.FILES.get("custom_creature_image"):
         setattr(card, image_field, request.FILES["custom_creature_image"])
         card_update_fields.append(image_field)
-    if "quality" in request.POST:
+    if not card.npc_id and "quality" in request.POST:
         selected_quality = Quality.objects.filter(
             code=str(request.POST.get("quality") or "")
         ).first()
         if selected_quality is not None:
             card.quality = selected_quality
             card_update_fields.append("quality")
-            if card.npc_id:
-                return card_update_fields
             card.max_base_advantage_points = int(
                 selected_quality.creature_training_advantage_points or 0
             )
@@ -7659,6 +7739,16 @@ def _update_card_appearance(request, card, base_creature, engine=None):
                 ]
             )
     return card_update_fields
+
+
+@login_required
+@require_GET
+@never_cache
+def refresh_npc_card(request, pk: int):
+    card = _owned_character_creature_or_404(request, pk)
+    if not card.active or not card.npc_id:
+        raise Http404
+    return JsonResponse(_render_creature_training_payload(request, card))
 
 
 @login_required
@@ -9221,10 +9311,10 @@ def adjust_experience(request, character_id: int):
         Character.objects.select_for_update().select_related("race"),
         pk=character_id, owner=request.user,
     )
-    if character.is_npc:
+    if character.unlimited_ep:
         if _is_partial_request(request):
             return _experience_partials_response(request, character)
-        messages.info(request, "NPCs besitzen keinen verfügbaren EP-Vorrat.")
+        messages.info(request, "Dieser NPC hat keinen EP-Vorrat.")
         return redirect("character_sheet", character_id=character_id)
     raw_delta = str(request.POST.get("delta", "0") or "0").strip()
     current_only = raw_delta.startswith("*") or raw_delta.endswith("*")

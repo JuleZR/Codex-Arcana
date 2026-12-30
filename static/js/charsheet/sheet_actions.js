@@ -308,6 +308,7 @@ export function initSheetActions() {
         }));
       }
       await refreshDeferredSheetPartials(payload);
+      document.dispatchEvent(new Event("charsheet:action-saved"));
       if (form.hasAttribute("data-ajax-only")) {
         form.dispatchEvent(new CustomEvent("sheet:action-success", { bubbles: true, detail: payload }));
       }

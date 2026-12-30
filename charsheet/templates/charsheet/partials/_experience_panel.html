@@ -1,7 +1,7 @@
 <div class="exp_wrapper" id="sheetExperiencePanel">
   <h2>Erfahrung</h2>
   <div class="exp_rows" aria-label="Erfahrungspunkte">
-    {% if character.is_npc %}
+    {% if character.unlimited_ep %}
       <div class="exp_row">
         <span class="exp_label">Verwendet</span>
         <span class="exp_value" data-used-experience>{{ character.used_experience }} EP</span>

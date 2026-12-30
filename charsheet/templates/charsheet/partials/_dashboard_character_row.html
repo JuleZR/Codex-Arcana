@@ -29,7 +29,7 @@
       {% if is_own %}
         <div class="dashboard_register_metadata">
           <span class="dashboard_register_race">{{ row.character.race.name }}</span>
-          <span>{% if row.character.is_npc %}{{ row.character.used_experience }} EP <span class="dashboard_register_ep_label">verwendet</span>{% else %}{{ row.status.experience }}{% endif %}</span>
+          <span>{% if row.character.unlimited_ep %}{{ row.character.used_experience }} EP <span class="dashboard_register_ep_label">verwendet</span>{% else %}{{ row.status.experience }}{% endif %}</span>
           <span{% if row.status.condition == "Unverletzt" %} class="dashboard_register_uninjured"{% endif %}>{{ row.status.condition }}</span>
         </div>
       {% endif %}

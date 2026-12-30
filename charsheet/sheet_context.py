@@ -173,7 +173,9 @@ from charsheet.models import (
     WeaponType,
     Race,
 )
-from charsheet.models.lessons import is_arcane_lesson_school
+from charsheet.models.lessons import (
+    COMBAT_SCHOOL_TYPE_SLUGS, is_arcane_lesson_school,
+)
 from charsheet.view_utils import (
     format_compact_number, format_infinite_number, format_modifier,
     format_thousands, quality_payload,
@@ -390,11 +392,13 @@ _DAMAGE_GAUGE_TICK_INNER_MAJOR = 70
 _DAMAGE_GAUGE_TICK_INNER_MINOR = 76
 
 
-def build_npc_card_context(card):
+def build_npc_card_context(card, *, adjustments=None):
     """Read the linked NPC's sheet without building its own card hand."""
     from charsheet.engine.vampire_engine import VampireRules
 
     npc = card.npc
+    if adjustments:
+        npc.get_engine(refresh=True, runtime_attribute_adjustments=adjustments)
     choice_label = (
         (card.source_binding.choice_label or "Tiergestalt").strip()
         if card.source_binding_id else "Kreatur"
@@ -402,7 +406,8 @@ def build_npc_card_context(card):
     typebar_label = f"{choice_label} · {npc.race.name}"
     engine = npc.engine
     vampire = VampireRules(npc)
-    if vampire.is_vampire():
+    is_vampire = vampire.is_vampire()
+    if is_vampire:
         blood = vampire.resource_state()
         potential = blood.potential
         current, maximum = blood.total, blood.maximum
@@ -420,6 +425,31 @@ def build_npc_card_context(card):
     load = engine.load_penalty()
     skills, _, _ = _build_skill_rows(npc, engine, load_penalty=load)
     advantages, disadvantages = _build_trait_rows(npc)
+    school_marks = []
+    combat_schools = {}
+    for entry in engine.effective_school_entries().values():
+        if entry.level <= 0:
+            continue
+        is_combat = entry.school.type.slug in COMBAT_SCHOOL_TYPE_SLUGS
+        mark = {
+            "name": entry.school.name,
+            "level": _to_roman(entry.level),
+            "symbol_image_url": _school_symbol_image_url(entry.school),
+            "symbol": (entry.school.panel_symbol or "").strip()
+            or entry.school.name[:1],
+            "accent": "#91afc3" if is_combat else _spell_owner_accent(
+                entry.school.name,
+            ),
+        }
+        school_marks.append(mark)
+        if is_combat:
+            combat_schools[entry.school_id] = {**mark, "rows": []}
+    if combat_schools:
+        techniques, _ = _build_school_technique_rows(npc, engine)
+        for row in techniques:
+            school = combat_schools.get(row.get("school_id"))
+            if school:
+                school["rows"].append(row)
     stage, _ = engine.current_wound_stage()
     initiative = (
         engine.calculate_initiative() - load - engine.carry_penalty("load")
@@ -429,36 +459,22 @@ def build_npc_card_context(card):
         "id": card.pk,
         "npc_id": npc.pk,
         "name": card.display_name,
-        "custom_name": card.name_override,
-        "original_card_name": npc.name,
         "image": card.image_override or npc.char_picture,
         "default_image": npc.char_picture,
         "has_custom_image": bool(card.image_override),
-        "creature_type": typebar_label,
-        "quality_choices": [
-            {
-                "value": row.code, "label": row.name, "color": row.hex_color,
-                "selected": row.pk == card.quality_id,
-            }
-            for row in Quality.objects.all()
-        ],
         "typebar_label": typebar_label,
         "has_kp": True,
         "npc_resource_label": resource_label,
+        "kp_controls_disabled": is_vampire or math.isinf(maximum),
         "current_kp": format_infinite_number(current),
         "kp": format_infinite_number(maximum),
         "npc_pools": pools,
-        "quality": card.quality.code,
-        "quality_label": card.quality.name,
-        "quality_color": card.quality.hex_color,
-        "holo": bool(card.quality.holographic_style),
-        "holo_kind": card.quality.holographic_style,
         "size_class": engine.size_class(),
         "current_damage": npc.current_damage,
         "wound_max": max(engine.wound_thresholds(), default=0),
         "wound_zone": {"label": stage, "display_label": stage},
         "wound_penalty": engine.current_wound_penalty(),
-        "damage_controls_disabled": True,
+        "adjust_damage_url": reverse("adjust_creature_damage", args=[card.pk]),
         "npc_stats": (
             ("INI", format_modifier(initiative)), ("VW", engine.vw()),
             ("SR", engine.sr()), ("GW", engine.gw()),
@@ -473,6 +489,14 @@ def build_npc_card_context(card):
         "npc_skills": [row for row in skills if row.get("rank_value")],
         "npc_advantages": advantages,
         "npc_disadvantages": disadvantages,
+        "npc_school_marks": school_marks,
+        "npc_combat_schools": combat_schools.values(),
+        "npc_spells": [
+            row
+            for group in npc.get_magic_engine().get_spell_panel_data()["groups"]
+            for row in group["rows"]
+        ],
+        "npc_weapons": _build_weapon_rows(engine),
     }
 
 
@@ -10733,6 +10757,7 @@ def build_learning_panel_context(character):
 def build_character_sheet_context(
     character: Character,
     *,
+    npc_adjustments=None,
     close_learn_window_once: bool = False,
     read_only: bool = False,
     sl_effect_group_id: int | None = None,
@@ -11325,11 +11350,19 @@ def build_character_sheet_context(
             if (read_only or not card.npc.is_npc
                     or card.npc.owner_id != character.owner_id):
                 continue
-            mini_context = build_npc_card_context(card)
+            npc_context = build_npc_card_context(
+                card,
+                adjustments=npc_adjustments(card.npc_id)
+                if npc_adjustments else None,
+            )
             creature_card_contexts.append({
-                "card": card, "mini_context": mini_context,
+                "card": card,
+                "mini_context": {
+                    **npc_context, "adjust_damage_url": "",
+                    "damage_controls_disabled": True,
+                },
                 "context": {
-                    **mini_context,
+                    **npc_context,
                     "reset_choice_url": reverse(
                         "reset_technique_creature_choice", args=[card.pk],
                     ),

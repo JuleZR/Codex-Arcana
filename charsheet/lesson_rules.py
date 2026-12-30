@@ -85,13 +85,13 @@ class ExperienceLessonCostHandler(LessonCostHandler):
     def is_available(self, character, costs, context):
         amount = sum(int(cost.value) for cost in costs)
         return (
-            character.is_npc or character.current_experience >= amount,
+            character.unlimited_ep or character.current_experience >= amount,
             "Nicht genug EP für diese Lektion.",
         )
 
     def deduct(self, character, costs, context):
         amount = sum(int(cost.value) for cost in costs)
-        if character.is_npc:
+        if character.unlimited_ep:
             character.used_experience += amount
             character.save(update_fields=["used_experience"])
         else:

@@ -521,11 +521,13 @@ class VampireRules:
 
     @staticmethod
     def _can_afford_experience(character: Character, cost: int) -> bool:
-        return character.is_npc or cost <= int(character.current_experience or 0)
+        return character.unlimited_ep or cost <= int(
+            character.current_experience or 0
+        )
 
     @staticmethod
     def _spend_experience(character: Character, cost: int) -> None:
-        if character.is_npc:
+        if character.unlimited_ep:
             character.used_experience += cost
             character.save(update_fields=["used_experience"])
         else:
@@ -616,7 +618,7 @@ class VampireRules:
         if not self._can_afford_experience(character, AGE_CYCLE_COST):
             raise VampireRuleError(f"Ein weiterer Alterszyklus kostet {AGE_CYCLE_COST} EP.")
         character.vampire_age_cycle = max(1, int(character.vampire_age_cycle or 1)) + 1
-        if character.is_npc:
+        if character.unlimited_ep:
             character.used_experience += AGE_CYCLE_COST
             experience_field = "used_experience"
         else:
@@ -633,7 +635,7 @@ class VampireRules:
         if not self._can_afford_experience(character, cost):
             raise VampireRuleError(f"Die zusätzliche Blutkapazität kostet {cost} EP.")
         character.vampire_blood_capacity_bonus += amount
-        if character.is_npc:
+        if character.unlimited_ep:
             character.used_experience += cost
             experience_field = "used_experience"
         else:

@@ -885,7 +885,7 @@ class MagicEngine:
         ).exists():
             return result("wrong_faith", "Erforderliche Glaubensbindung fehlt.")
         ep = self.character.current_experience if available_ep is None else available_ep
-        if not self.character.is_npc and int(ep) < cost:
+        if not self.character.unlimited_ep and int(ep) < cost:
             return result("insufficient_ep", "Nicht genügend EP.")
         return result()
 
@@ -1658,7 +1658,7 @@ class MagicEngine:
             return {"ok": True, "spell": spell_obj}
         if cost_type == "ep":
             if (
-                not self.character.is_npc
+                not self.character.unlimited_ep
                 and self.character.current_experience < int(spell_obj.ep_cost)
             ):
                 return {
@@ -1715,7 +1715,7 @@ class MagicEngine:
                 }
             if cost_type == "ep":
                 spent_ep = int(spell_obj.ep_cost)
-                if character.is_npc:
+                if character.unlimited_ep:
                     character.used_experience += spent_ep
                     character.save(update_fields=["used_experience"])
                 else:
