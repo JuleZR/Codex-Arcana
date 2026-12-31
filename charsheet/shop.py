@@ -2007,7 +2007,7 @@ def buy_shop_cart(character: Character, payload: dict[str, object]) -> tuple[dic
 def _read_resale_percent(payload: dict[str, object]) -> int:
     """Read the adjustable resale share, defaulting to the GRW value."""
     try:
-        return max(0, min(100, int(payload.get(
+        return max(0, min(200, int(payload.get(
             "resale_percent",
             ItemEngine.DEFAULT_RESALE_PERCENT,
         ))))

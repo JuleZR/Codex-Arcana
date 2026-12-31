@@ -5855,7 +5855,7 @@ def create_character(request):
                 CREATION_SECTION_LABELS[1],
             ),
             "character_type_label": (
-                "NPC mit normaler EP-Führung"
+                "NPC mit EP"
                 if draft.npc_tracks_experience
                 else "NPC" if draft.is_npc else "Spielercharakter"
             ),
@@ -9373,6 +9373,7 @@ def _experience_partials_response(
     return JsonResponse({
         "ok": True,
         "characterId": character.pk,
+        "experienceEffectUses": character.experience_effect_uses,
         "partials": _render_sheet_partials(
             request, context, ("experience_panel", "learning_budget"),
         ),

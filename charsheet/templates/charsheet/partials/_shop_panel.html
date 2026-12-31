@@ -231,11 +231,11 @@
             <div class="market_totals">
               <div class="market_total_row" id="shopBuyRow" hidden><span>Kaufwaren</span><span></span><span id="shopCartSubtotal">0 KS</span></div>
               <div class="market_total_row shop_cart_discount_row" id="shopDiscountRow" hidden>
-                <label for="shopDiscountInput">Kaufrabatt</label>
+                <label for="shopDiscountInput">Kaufwert</label>
                 <div class="market_percent">
-                  <button type="button" class="market_percent_button" id="shopDiscountDec" aria-label="Rabatt verringern">-</button>
-                  <input type="text" id="shopDiscountInput" inputmode="numeric" value="0" aria-label="Rabatt in Prozent">
-                  <button type="button" class="market_percent_button" id="shopDiscountInc" aria-label="Rabatt erh&ouml;hen">+</button>
+                  <button type="button" class="market_percent_button" id="shopDiscountDec" aria-label="Kaufwert verringern">-</button>
+                  <input type="text" id="shopDiscountInput" value="0" aria-label="Änderung des Kaufwerts in Prozent">
+                  <button type="button" class="market_percent_button" id="shopDiscountInc" aria-label="Kaufwert erh&ouml;hen">+</button>
                   <span>%</span>
                 </div>
                 <span id="shopDiscountAmount">0 KS</span>
@@ -245,7 +245,7 @@
                 <label for="shopResaleInput">Verkaufswert</label>
                 <div class="market_percent">
                   <button type="button" class="market_percent_button" id="shopResaleDec" aria-label="Verkaufswert verringern">-</button>
-                  <input type="text" id="shopResaleInput" inputmode="numeric" value="50" aria-label="Verkaufswert in Prozent">
+                  <input type="text" id="shopResaleInput" value="-50" aria-label="Änderung des Verkaufswerts in Prozent">
                   <button type="button" class="market_percent_button" id="shopResaleInc" aria-label="Verkaufswert erh&ouml;hen">+</button>
                   <span>%</span>
                 </div>

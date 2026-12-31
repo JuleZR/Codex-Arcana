@@ -6474,7 +6474,33 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
     )
     entries = list(traits_qs)
     modifier_engine = character.get_engine().modifier_engine
-    modifier_engine.collect_active_modifiers()
+    counters = {}
+    for modifier in modifier_engine.collect_active_modifiers():
+        if (
+            modifier.source_type != "trait"
+            or modifier.target_key != "experience_gain"
+        ):
+            continue
+        metadata = modifier.metadata
+        key = metadata.get("semantic_effect_key")
+        limit = metadata.get("experience_gain_limit", 0)
+        if not key or not limit or character.unlimited_ep:
+            continue
+        value = modifier_engine._resolve_numeric_modifier(modifier)
+        if value is None:
+            continue
+        source = (
+            metadata.get("trait_slug", modifier.source_id),
+            metadata.get("character_trait_id"),
+        )
+        prefix = "×" if modifier.operator == "multiply" else "+"
+        used = character.experience_effect_uses.get(key, 0)
+        counters.setdefault(source, []).append({
+            "key": key,
+            "limit": limit,
+            "remaining": max(0, limit - used),
+            "bonus": f"{prefix}{value:g}".replace(".", ","),
+        })
     levels = modifier_engine.effective_trait_levels
     owned = {entry.trait.slug for entry in entries}
     purchased_levels = {
@@ -6517,6 +6543,7 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
         nobility = nobility_editor_payload(entry)
         level = purchased_levels.get(entry.pk, entry.trait_level)
         row = {
+            "ep_counters": counters.get((entry.trait.slug, entry.pk), []),
             "id": entry.id,
             "name": entry.trait.name,
             "description": entry.trait.description,
@@ -6659,6 +6686,7 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
             if previous:
                 previous["purchase_count"] += 1
                 previous["points"] += row["points"]
+                previous["ep_counters"].extend(row["ep_counters"])
                 rank = _to_roman(previous["purchase_count"])
                 previous["display_name"] = f"{entry.trait.name} {rank}"
                 continue
@@ -6666,7 +6694,7 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
             row["purchase_count"] = 1
             row["display_name"] += " I"
         elif entry.trait.repeatable:
-            row["display_name"] += f" ? Stufe {entry.trait_level}"
+            row["display_name"] += f" · Stufe {entry.trait_level}"
         if entry.trait.trait_type == Trait.TraitType.ADV:
             advantage_rows.append(row)
         else:

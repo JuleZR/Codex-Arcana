@@ -153,7 +153,10 @@ export function initShopMenu() {
     syncActionSeal();
   };
   syncActionSeal();
-  const readResalePercent = () => Math.min(100, Math.max(0, readInt(resaleInput.value, 50)));
+  const readBuyAdjustment = () => Math.min(100, Math.max(-100, readInt(discountInput.value, 0)));
+  const readResaleAdjustment = () => Math.min(100, Math.max(-100, readInt(resaleInput.value, -50)));
+  const readResalePercent = () => 100 + readResaleAdjustment();
+  const fmtAdjustment = (value) => `${value > 0 ? "+" : ""}${fmtKs(value)}`;
   const unitPriceForEntry = (entry) => {
     if (entry.mode === "cp") return entry.investedCp;
     if (entry.mode === "sell") {
@@ -310,15 +313,13 @@ export function initShopMenu() {
     const cartCount = document.getElementById("shopCartCount");
     if (cartCount) cartCount.textContent = fmtNumber(cart.size);
 
-    const discountPercent = cartHasBuyEntries()
-      ? Math.min(100, Math.max(0, readInt(discountInput.value, 0)))
-      : 0;
-    if (cartHasBuyEntries() && readInt(discountInput.value, 0) !== discountPercent) {
-      discountInput.value = String(discountPercent);
+    const buyAdjustment = cartHasBuyEntries() ? readBuyAdjustment() : 0;
+    if (cartHasBuyEntries() && readInt(discountInput.value, 0) !== buyAdjustment) {
+      discountInput.value = String(buyAdjustment);
     }
     const resalePercent = readResalePercent();
-    if (readInt(resaleInput.value, 50) !== resalePercent) {
-      resaleInput.value = String(resalePercent);
+    if (readInt(resaleInput.value, -50) !== readResaleAdjustment()) {
+      resaleInput.value = String(readResaleAdjustment());
     }
     if (lastResalePercent !== resalePercent) document.querySelectorAll('[data-shop-item][data-shop-mode="sell"]').forEach((row) => {
       const priceCell = row.querySelector(".shop_item_price");
@@ -334,7 +335,7 @@ export function initShopMenu() {
     const sellSubtotal = Array.from(cart.values())
       .filter((entry) => entry.mode === "sell")
       .reduce((sum, entry) => sum + (unitPriceForEntry(entry) * entry.qty), 0);
-    const numerator = buySubtotal * (100 - discountPercent);
+    const numerator = buySubtotal * (100 + buyAdjustment);
     const quotient = Math.floor(numerator / 100);
     const remainder = numerator % 100;
     const discountedBuyTotal = quotient + (remainder > 50 || (remainder === 50 && quotient % 2) ? 1 : 0);
@@ -353,8 +354,8 @@ export function initShopMenu() {
     const hasMoney = buySubtotal > 0 || sellBase > 0;
     document.getElementById("shopBalanceRow").hidden = !hasMoney;
     document.getElementById("shopFinalRow").hidden = !hasMoney;
-    document.getElementById("shopDiscountAmount").textContent = `−${fmtKs(buySubtotal - discountedBuyTotal)}`;
-    document.getElementById("shopResaleAmount").textContent = `+${fmtKs(sellSubtotal)}`;
+    document.getElementById("shopDiscountAmount").textContent = fmtAdjustment(discountedBuyTotal - buySubtotal);
+    document.getElementById("shopResaleAmount").textContent = fmtAdjustment(sellSubtotal - sellBase);
     finalEl.textContent = fmtKs(finalValue);
     balanceEl.textContent = fmtKs(simulatedBalance);
     balanceEl.classList.toggle("is-negative", simulatedBalance < 0);
@@ -631,20 +632,20 @@ export function initShopMenu() {
 
   discountInput.addEventListener("input", render);
   discountDecBtn.addEventListener("click", () => {
-    discountInput.value = String(Math.max(0, readInt(discountInput.value, 0) - 5));
+    discountInput.value = String(Math.max(-100, readBuyAdjustment() - 5));
     render();
   });
   discountIncBtn.addEventListener("click", () => {
-    discountInput.value = String(Math.min(100, readInt(discountInput.value, 0) + 5));
+    discountInput.value = String(Math.min(100, readBuyAdjustment() + 5));
     render();
   });
   resaleInput.addEventListener("input", render);
   resaleDecBtn.addEventListener("click", () => {
-    resaleInput.value = String(Math.max(0, readInt(resaleInput.value, 50) - 5));
+    resaleInput.value = String(Math.max(-100, readResaleAdjustment() - 5));
     render();
   });
   resaleIncBtn.addEventListener("click", () => {
-    resaleInput.value = String(Math.min(100, readInt(resaleInput.value, 50) + 5));
+    resaleInput.value = String(Math.min(100, readResaleAdjustment() + 5));
     render();
   });
 
@@ -670,7 +671,7 @@ export function initShopMenu() {
           character_item_id: entry.characterItemId,
           qty: entry.stackable ? entry.qty : 1,
         })),
-      discount: Math.min(100, Math.max(0, readInt(discountInput.value, 0))),
+      discount: -readBuyAdjustment(),
       resale_percent: readResalePercent(),
     };
 

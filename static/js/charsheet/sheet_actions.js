@@ -296,6 +296,12 @@ export function initSheetActions() {
       updateLearningBudgetFromPayload(payload);
       updateCultistCorruptionFromPayload(payload);
       updateLearningFormFromPayload(payload);
+      if (payload.experienceEffectUses) {
+        document.querySelectorAll("[data-ep-counter]").forEach((counter) => {
+          const used = payload.experienceEffectUses[counter.dataset.epCounter] ?? 0;
+          counter.textContent = String(Math.max(0, Number(counter.dataset.epLimit) - used));
+        });
+      }
       if (payload?.learningFeedback?.level) {
         form.dispatchEvent(new CustomEvent("learn:applied", {
           detail: payload.learningFeedback,

@@ -95,7 +95,7 @@ class ItemEngine:
         percent: int = DEFAULT_RESALE_PERCENT,
     ) -> int:
         """Return the resale share of an already resolved effective price."""
-        resale_percent = max(0, min(100, int(percent)))
+        resale_percent = max(0, min(200, int(percent)))
         return int(
             (Decimal(effective_price) * resale_percent / 100).quantize(
                 Decimal("1"),

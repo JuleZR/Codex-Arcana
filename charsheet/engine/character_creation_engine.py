@@ -632,7 +632,7 @@ class CharacterCreationEngine:
 
     def validate_phase_1(self) -> bool:
         return self.is_phase_1_attribute_in_range() and (
-            self.sum_phase_1_attribute_costs() == self.race.phase_1_points
+            self.sum_phase_1_attribute_costs() <= self.race.phase_1_points
         )
 
     # Phase 2
@@ -873,7 +873,7 @@ class CharacterCreationEngine:
         total = (
             self.sum_phase_2_skill_cost() + self.sum_phase_2_language_cost()
         )
-        return total == self.race.phase_2_points
+        return total <= self.race.phase_2_points
 
     # Phase 3
     def phase_3_disadvantages(self) -> dict[str, int]:

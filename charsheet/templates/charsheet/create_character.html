@@ -79,12 +79,12 @@
                 <input type="hidden" name="archetype_slug" value="{{ archetype_confirmation.slug }}">
                 <input type="hidden" name="character_type" value="{% if npc_tracks_experience %}npc_ep{% elif is_npc %}npc{% else %}player{% endif %}">
                 <h1>Archetyp wirklich übernehmen?</h1>
-                <p>„{{ archetype_confirmation.name }}“ wird mit den vorgegebenen Werten direkt als {% if npc_tracks_experience %}NPC mit normaler EP-Führung{% elif is_npc %}NPC{% else %}Spielercharakter{% endif %} erstellt. Anschließend öffnet sich der Charakterbogen.</p>
+                <p>„{{ archetype_confirmation.name }}“ wird mit den vorgegebenen Werten direkt als {% if npc_tracks_experience %}NPC mit EP{% elif is_npc %}NPC{% else %}Spielercharakter{% endif %} erstellt. Anschließend öffnet sich der Charakterbogen.</p>
                 <label for="archetypeCharacterName">Charaktername</label>
                 <input id="archetypeCharacterName" name="archetype_character_name" value="{{ archetype_character_name }}" class="dashboard_input" maxlength="100" required>
                 {% if archetype_confirmation.description %}<p>{{ archetype_confirmation.description }}</p>{% endif %}
                 <div class="form_actions">
-                  <button type="submit" name="action" value="confirm_archetype" class="dashboard_button dashboard_button--primary">Jetzt als {% if npc_tracks_experience %}NPC mit normaler EP-Führung{% elif is_npc %}NPC{% else %}Spielercharakter{% endif %} erstellen</button>
+                  <button type="submit" name="action" value="confirm_archetype" class="dashboard_button dashboard_button--primary">Jetzt als {% if npc_tracks_experience %}NPC mit EP{% elif is_npc %}NPC{% else %}Spielercharakter{% endif %} erstellen</button>
                   <a href="{% url 'create_character' %}" class="dashboard_button">Abbrechen</a>
                 </div>
               </form>
@@ -983,7 +983,7 @@
                       <tr class="char_info_row_title"><td class="char_title" colspan="6"><div class="char_info_title_wrap"><h1 id="creationIdentityTitle">Geburt einer Legende – Charaktererschaffung</h1><span>Charakterinformation</span></div></td></tr>
                       <tr><td class="label"><label for="{{ form.name.id_for_label }}">Name</label></td><td class="value" colspan="5">{{ form.name }}{% if form.name.errors %}<span class="form_error">{{ form.name.errors|striptags }}</span>{% endif %}</td></tr>
                       <tr>
-                        <td class="label"><label for="characterType">Charaktertyp</label></td><td class="value"><select class="dashboard_input" id="characterType" name="character_type"><option value="player"{% if not is_npc %} selected{% endif %}>Spielercharakter</option><option value="npc"{% if is_npc and not npc_tracks_experience %} selected{% endif %}>NPC</option><option value="npc_ep"{% if npc_tracks_experience %} selected{% endif %}>NPC mit normaler EP-Führung</option></select></td>
+                        <td class="label"><label for="characterType">Charaktertyp</label></td><td class="value"><select class="dashboard_input" id="characterType" name="character_type"><option value="player"{% if not is_npc %} selected{% endif %}>Spielercharakter</option><option value="npc"{% if is_npc and not npc_tracks_experience %} selected{% endif %}>NPC</option><option value="npc_ep"{% if npc_tracks_experience %} selected{% endif %}>NPC mit EP</option></select></td>
                         <td class="label"><label for="{{ form.race.id_for_label }}">Rasse</label></td><td class="value">{{ form.race }}{% if form.race.errors %}<span class="form_error">{{ form.race.errors|striptags }}</span>{% endif %}</td>
                         <td class="label"><label for="{{ form.gender.id_for_label }}">Geschlecht</label></td><td class="value">{{ form.gender }}{% if form.gender.errors %}<span class="form_error">{{ form.gender.errors|striptags }}</span>{% endif %}</td>
                       </tr>
@@ -1176,6 +1176,21 @@
             button.setAttribute("form", "creationDraftForm");
           });
           creationBudgetRailBody.appendChild(creationDraftActions);
+        }
+
+        const remainingPoints = document.querySelector("#phase1RemainingValue, #phase2RemainingValue");
+        if (remainingPoints) {
+          document.getElementById("creationDraftForm")?.addEventListener("submit", function (event) {
+            if (event.submitter?.value !== "next") return;
+            const remaining = Number(remainingPoints.textContent);
+            if (!(remaining > 0)) return;
+            const hint = remaining === 1
+              ? "1 Punkt wurde nicht vergeben."
+              : `${remaining} Punkte wurden nicht vergeben.`;
+            if (!window.confirm(`${hint}\n\nBist du dir sicher, dass du fortfahren möchtest?`)) {
+              event.preventDefault();
+            }
+          });
         }
 
         const advancementMount = document.getElementById("creationAdvancementMount");
