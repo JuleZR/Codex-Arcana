@@ -1,0 +1,851 @@
+.creation_dock,
+.creation_mobile_suffix,
+.creation_language_option,
+.creation_action_icon,
+.creation_attribute_step {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  html:has(.character_creation_page) {
+    scroll-snap-type: none;
+    scroll-padding-block: 12px calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.character_creation_page {
+    --creation-bottom: max(4px, env(safe-area-inset-bottom, 0px));
+    display: block;
+    height: auto;
+    overflow-y: auto;
+  }
+
+  body.character_creation_page .book-spread.creation_book_spread {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 10px;
+    width: 100%;
+    max-width: 760px;
+    margin: auto;
+    box-sizing: border-box;
+    padding: max(8px, env(safe-area-inset-top, 0px))
+      max(8px, env(safe-area-inset-right, 0px)) calc(88px + var(--creation-bottom))
+      max(8px, env(safe-area-inset-left, 0px));
+  }
+
+  .character_creation_page .creation_book_spread > .page:is(.creation_page, .creation_secondary_page) {
+    display: grid;
+    grid-template: auto / minmax(0, 1fr);
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    padding: clamp(6px, 2vw, 14px);
+    overflow: visible;
+    zoom: 1;
+  }
+
+  /* Replace the shared page's overlapping, fixed-height grid areas. */
+  .character_creation_page .creation_page .creation_sheet_section[data-creation-section] {
+    grid-area: auto;
+    min-width: 0;
+    height: auto;
+    padding-bottom: 8px;
+    overflow: visible;
+  }
+
+  .character_creation_page .creation_section_heading {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+
+  .character_creation_page .creation_section_heading span {
+    font-size: 0.78rem;
+  }
+
+  .character_creation_page .creation_identity :is(.char_info_table, tbody, .char_info_table td) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .creation_identity .char_info_table tr:not([hidden]) {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: center;
+    row-gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .creation_identity :is(.char_title, .creation_identity_note) {
+    grid-column: 1 / -1;
+  }
+
+  .creation_identity .char_info_title_wrap {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .creation_identity .char_info_table .label {
+    font-size: 0.8rem;
+  }
+
+  .character_creation_page .creation_identity .char_info_table .value:not(.creation_identity_note) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(42px, auto);
+    align-items: center;
+  }
+
+  .character_creation_page .creation_identity .char_info_table .value .dashboard_input,
+  .character_creation_page .creation_template_rail .dashboard_input {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    font-size: 16px;
+  }
+
+  .character_creation_page .creation_page .form_actions {
+    position: static;
+    background: none;
+  }
+
+  .character_creation_page .creation_budget_rail .form_actions .dashboard_button,
+  .character_creation_page .creation_page .form_actions .dashboard_button {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .creation_attribute_editor .attribute_table {
+    --stat-cell-size: 44px;
+  }
+
+  .creation_attribute_editor .attribute_table,
+  .creation_attribute_editor .attribute_table :is(thead, tbody, tr) {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  body.character_creation_page .creation_attribute_editor .attribute_table tr {
+    grid-template-columns: minmax(0, 1fr) 134px 44px;
+    height: auto;
+  }
+
+  body.character_creation_page .creation_attribute_editor .attribute_table :is(.a_h_value, .value) {
+    width: 100%;
+    padding-inline: 0;
+  }
+
+  body.character_creation_page .creation_attribute_editor .attribute_table .value {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    height: 46px;
+    align-items: center;
+  }
+
+  .creation_attribute_editor .attribute_table :is(.attribute, .a_header) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-inline: 4px;
+  }
+
+  .creation_attribute_editor .attribute_table .a_header {
+    font-size: 1rem;
+  }
+
+  .creation_attribute_editor .creation_attribute_input,
+  :is(.creation_phase2_sheet_fields, .creation_phase3_sheet_fields) .creation_sheet_value_input {
+    appearance: textfield;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    font-size: 16px;
+    border: 0;
+    background: transparent;
+  }
+
+  :is(.creation_attribute_input, .creation_phase2_sheet_fields input, [data-phase3-dis-level])::-webkit-inner-spin-button,
+  :is(.creation_attribute_input, .creation_phase2_sheet_fields input, [data-phase3-dis-level])::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .creation_attribute_step,
+  .creation_trait_actions button:not([hidden]),
+  .creation_attr_adjust button[data-attr-step] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #ffffffbf;
+    border-radius: 12px;
+    background: #ffffff9e;
+    color: #503524;
+    font: 600 22px/1 system-ui, sans-serif;
+    cursor: pointer;
+    transform: none;
+    touch-action: manipulation;
+    user-select: none;
+  }
+
+  .creation_attribute_step:active:not(:disabled),
+  .creation_attr_adjust button:active:not(:disabled),
+  .creation_trait_actions button:active:not(:disabled) {
+    background: #c5a16a66;
+  }
+
+  .creation_attribute_step:disabled,
+  .creation_attr_adjust button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* The second page only contains empty previews until advancement. */
+  .character_creation_page .creation_book_spread .creation_secondary_page:not(:has(.creation_sheet_section--active)),
+  .creation_secondary_page :is(.p2_left_col, .creation_sheet_preview_panel) {
+    display: none;
+  }
+
+  .creation_secondary_page :is(.p2_layout, .p2_right_col, .creation_advancement_panel, .creation_advancement_mount),
+  .character_creation_page .creation_phase3_sheet_fields,
+  .character_creation_page .creation_phase4_direct_fields {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .creation_phase4_direct_group + .creation_phase4_direct_group {
+    margin-top: 10px;
+  }
+
+  .character_creation_page :is(.creation_phase3_field_scroll, .creation_phase4_direct_list) {
+    max-height: 60dvh;
+    overflow: auto;
+  }
+
+  /* The sheet's height cap fits one list, but creation has two. */
+  .character_creation_page .creation_page .skills_wrapper.creation_sheet_section[data-creation-section] {
+    display: block;
+    height: auto;
+    max-height: none;
+  }
+
+  .creation_page .creation_phase2_sheet_fields {
+    grid-template: auto auto / minmax(0, 1fr);
+    min-height: 0;
+    gap: 14px;
+  }
+
+  :is(.creation_phase2_sheet_fields, .creation_phase3_sheet_fields) .creation_phase2_fieldset_header {
+    padding: 5px 8px;
+  }
+
+  :is(.creation_phase2_sheet_fields, .creation_phase3_sheet_fields) .creation_sheet_search {
+    width: 60%;
+    min-width: 0;
+    height: 44px;
+    font: 16px system-ui, sans-serif;
+  }
+
+  .creation_phase2_sheet_fields .creation_phase2_field_scroll {
+    max-height: clamp(240px, 52dvh, 560px);
+  }
+
+  .creation_phase2_sheet_fields .skills_table,
+  .creation_phase2_sheet_fields .skills_table :is(thead, tbody) {
+    display: block;
+    min-width: 0;
+    height: auto;
+    overflow: visible;
+  }
+
+  .creation_phase2_sheet_fields .skills_table tr:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 140px;
+    align-items: center;
+    border-bottom: 1px solid #4a372630;
+  }
+
+  .creation_phase2_sheet_fields .skills_table tr :is(td, th) {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-bottom: 0;
+    font-size: 0.85rem;
+  }
+
+  .creation_phase2_sheet_fields .skills_table tr :is(td, th):not(:first-child) {
+    width: auto !important;
+  }
+
+  .creation_phase2_sheet_fields .skills_table [colspan] {
+    grid-column: 1 / -1;
+  }
+
+  .creation_phase2_sheet_fields .skills_table tr td:nth-child(2) {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    padding: 3px 4px;
+  }
+
+  .creation_phase2_sheet_fields .creation_phase2_add_spec td {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .creation_phase2_sheet_fields .creation_phase2_add_spec span {
+    font-size: 0.8rem;
+  }
+
+  .creation_phase2_sheet_fields .creation_phase2_languages_table thead {
+    display: none;
+  }
+
+  .creation_phase2_sheet_fields .creation_phase2_languages_table tr:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) 140px;
+    padding-block: 4px;
+  }
+
+  .creation_phase2_languages_table .creation_language_option {
+    display: inline;
+  }
+
+  .creation_phase2_languages_table label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+
+  .creation_phase2_languages_table input[type="checkbox"] {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: #624737;
+  }
+
+  .creation_page .creation_phase3_traits_table,
+  .creation_page .creation_phase3_traits_table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .creation_phase3_traits_table thead,
+  .creation_phase3_traits_table .creation_trait_actions:not(:has([data-repeat-dis])) {
+    display: none;
+  }
+
+  .creation_phase3_traits_table tr[data-phase3-sheet-row]:not([hidden]),
+  .character_creation_page [data-phase4-filter-scope] .trait_col > .creation_trait_input_line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 132px;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 8px 5px;
+    border-bottom: 1px solid #4a372640;
+  }
+
+  .creation_phase3_traits_table tr.is-selected {
+    background: #e0c9994d;
+  }
+
+  .creation_phase3_traits_table tr td:nth-child(n) {
+    width: auto;
+    height: auto;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    white-space: normal;
+    font-size: 0.88rem;
+  }
+
+  .creation_phase3_traits_table :is(td:first-child, .creation_weakness_line, .creation_weakness_fields) {
+    display: contents;
+  }
+
+  .creation_phase3_traits_table .creation_weakness_name {
+    grid-area: 1 / 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  :is(.creation_phase3_traits_table, .creation_trait_input_line) .school_info_btn {
+    min-width: 32px;
+    min-height: 36px;
+  }
+
+  .creation_phase3_traits_table tr td:nth-child(2) {
+    display: grid;
+    grid-area: 1 / 3 / 3;
+    grid-template-columns: repeat(3, 44px);
+    align-items: center;
+  }
+
+  .creation_phase3_traits_table tr td[data-phase3-dis-cost] {
+    grid-area: 2 / 1;
+    text-align: left;
+    font-size: 0.8rem;
+  }
+
+  .creation_phase3_traits_table [data-phase3-dis-cost]::before {
+    content: "Punkte ";
+  }
+
+  .creation_phase3_traits_table .creation_weakness_choices {
+    grid-column: 1 / -1;
+  }
+
+  .creation_phase3_traits_table .creation_trait_actions {
+    grid-area: 1 / 2 / 3;
+  }
+
+  .creation_phase3_traits_table .creation_weakness_choices :is(input, select, .searchable_choice_trigger) {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .creation_phase3_traits_table .creation_sheet_choice > span {
+    font-size: 0.8rem;
+  }
+
+  .creation_trait_actions button:is([data-repeat-adv], [data-remove-adv], [data-repeat-dis], [data-phase3-dis-remove]):not([hidden]) {
+    position: relative;
+    font-size: 0;
+  }
+
+  .creation_trait_actions button:is([data-remove-adv], [data-phase3-dis-remove]):not([hidden]) {
+    color: #923e39;
+  }
+
+  .creation_trait_actions :is([data-repeat-adv], [data-repeat-dis])::before,
+  .creation_trait_actions :is([data-remove-adv], [data-phase3-dis-remove])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 22px;
+    height: 22px;
+    background: currentColor;
+    -webkit-mask: var(--instance-icon) center / contain no-repeat;
+    mask: var(--instance-icon) center / contain no-repeat;
+  }
+
+  .creation_trait_actions :is([data-repeat-adv], [data-repeat-dis]) {
+    --instance-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='13' height='13' rx='3'/%3E%3Cpath d='M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1M11.5 14.5h6m-3-3v6'/%3E%3C/svg%3E");
+  }
+
+  .creation_trait_actions :is([data-remove-adv], [data-phase3-dis-remove]) {
+    --instance-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7'/%3E%3C/svg%3E");
+  }
+
+  .creation_mobile_suffix {
+    display: inline;
+  }
+
+  .character_creation_page .creation_page [data-phase4-filter-scope] {
+    display: block;
+    max-height: none;
+  }
+
+  .creation_steps,
+  .creation_attr_line .creation_attr_adjust {
+    display: inline-grid;
+    grid-template-columns: repeat(3, 44px);
+    align-items: center;
+    border: 0;
+  }
+
+  .character_creation_page :is(.creation_steps, .creation_attr_adjust) input {
+    appearance: textfield;
+    width: 44px;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: center;
+    font-size: 16px;
+  }
+
+  :is(.creation_steps, .creation_attr_adjust) input::-webkit-inner-spin-button,
+  :is(.creation_steps, .creation_attr_adjust) input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .character_creation_page .creation_phase4_search,
+  .character_creation_page :is(.creation_phase4_inline_choices, .creation_kami_choice, .creation_weapon_masteries)
+    :is(select, input, .searchable_choice_trigger) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .character_creation_page [data-phase4-filter-scope] :is(.skills_table, .language_list) {
+    display: block;
+    min-width: 0;
+    height: auto;
+    max-height: 55dvh;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    scrollbar-gutter: auto;
+  }
+
+  [data-phase4-filter-scope] .skills_table tbody {
+    overflow: visible;
+  }
+
+  .character_creation_page [data-phase4-filter-scope] .skills_table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 132px;
+    align-items: center;
+    border-bottom: 1px solid #4a372640;
+  }
+
+  .character_creation_page [data-phase4-filter-scope] .skills_table tr :is(td, th) {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    padding: 4px 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.84rem;
+  }
+
+  body.character_creation_page [data-phase4-filter-scope] .attribute_table tbody tr {
+    height: auto;
+    align-items: center;
+  }
+
+  .creation_attr_line {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .creation_attr_line > span,
+  .character_creation_page [data-phase4-filter-scope] :is(.language_name, .creation_trait_name, .creation_trait_label) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .creation_language_summary .language_list li[data-phase4-direct-row] {
+    grid-template-columns: minmax(0, 1fr) 132px;
+    padding: 4px;
+  }
+
+  .creation_language_summary .creation_language_level {
+    grid-area: 1 / 2;
+    width: auto;
+  }
+
+  .creation_language_summary .creation_language_write {
+    min-height: 44px;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+
+  .creation_language_write input,
+  .creation_phase4_direct_row input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    accent-color: #624737;
+  }
+
+  .character_creation_page [data-phase4-filter-scope] .trait_col > .creation_trait_input_line {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .creation_trait_input_line .creation_trait_actions {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+
+  .creation_trait_input_line .creation_trait_actions :is([data-rank-add], [data-rank-subtract]):not([hidden]) {
+    display: none;
+  }
+
+  .creation_phase3_field_scroll,
+  .creation_page [data-phase4-filter-scope] .trait_col {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 360px) {
+    .creation_trait_input_line .creation_trait_actions:has([data-repeat-adv]) {
+      grid-column: 1 / -1;
+    }
+
+    .creation_phase3_traits_table .creation_trait_actions:has([data-repeat-dis]) {
+      grid-area: auto / 1 / auto / -1;
+      justify-content: flex-end;
+    }
+  }
+
+  .creation_phase4_direct_group .creation_phase4_direct_row {
+    min-height: 48px;
+    padding-block: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .creation_weapon_masteries :is(.dashboard_table, tbody),
+  .creation_weapon_masteries .dashboard_table tr:not([hidden]) {
+    display: block;
+    min-width: 0;
+  }
+
+  .creation_weapon_masteries thead {
+    display: none;
+  }
+
+  .creation_weapon_masteries .dashboard_table tr td:nth-child(n) {
+    display: block;
+    width: 100%;
+  }
+
+  .creation_weapon_masteries td:first-child::before { content: "Stufe "; }
+  .creation_weapon_masteries td:nth-child(2)::before { content: "Waffe"; }
+  .creation_weapon_masteries td:nth-child(3)::before { content: "Startbonus"; }
+  .creation_weapon_masteries td:nth-child(4)::before { content: "Arkanum"; }
+
+  .creation_page .traits_columns {
+    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    height: auto;
+  }
+
+  .creation_page .trait_col {
+    width: 100%;
+    max-height: 60dvh;
+    overflow: auto;
+  }
+
+  .creation_dock,
+  .character_creation_page .creation_budget_rail {
+    position: fixed;
+    inset: auto max(12px, env(safe-area-inset-right, 0px)) var(--creation-bottom)
+      max(12px, env(safe-area-inset-left, 0px));
+    width: auto;
+    max-width: 420px;
+    margin: 0 auto;
+    border: 1px solid #ffffffbf;
+    border-radius: 29px;
+    background: #f1f3f2;
+    box-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px #ffffff66, 0 8px 30px #10201933;
+    color: #303735;
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .creation_dock,
+    .character_creation_page .creation_budget_rail {
+      background: linear-gradient(160deg, #ffffffed, #e8ebe8c9);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      backdrop-filter: blur(22px) saturate(180%);
+    }
+  }
+
+  .creation_dock {
+    z-index: 60;
+    display: flex;
+    gap: 2px;
+    padding: 5px;
+  }
+
+  .creation_dock #creationStartActions {
+    display: contents;
+  }
+
+  .creation_dock :is(a, button, .dashboard_button, .creation_jump) {
+    all: unset;
+    box-sizing: border-box;
+    display: grid;
+    place-content: center;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    padding: 2px;
+    border: 0;
+    border-radius: 23px;
+    background: transparent;
+    color: inherit;
+    text-align: center;
+    text-decoration: none;
+    font: 600 clamp(11px, 3.2vw, 14px)/1.2 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .creation_dock select.creation_jump {
+    appearance: auto;
+    display: block;
+    background: #ffffff73;
+    padding-inline: 5px;
+  }
+
+  .creation_dock :is(button[popovertarget], a:hover, button:hover, :focus-visible) {
+    background: #ffffffa6;
+  }
+
+  .creation_dock a.dashboard_button {
+    order: -1;
+  }
+
+  .creation_dock button.dashboard_button--primary {
+    order: 1;
+  }
+
+  .creation_action_icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  .creation_dock button[popovertarget="creationBudgetRail"] {
+    grid-template-columns: minmax(0, 1fr) 18px;
+    align-items: center;
+    padding-inline: 8px;
+  }
+
+  #creationBudgetRail:popover-open ~ .creation_dock .creation_action_icon {
+    transform: rotate(180deg);
+  }
+
+  #creationBudgetRail .phase_points_grid {
+    border: 1px solid #ffffff99;
+    border-radius: 14px;
+    background: #ffffff52;
+  }
+
+  #creationBudgetRail .phase_points_card {
+    background: transparent;
+    border-color: #30373524;
+    padding: 6px 10px;
+  }
+
+  #creationBudgetRail .phase_points_card h4 {
+    color: inherit;
+    white-space: normal;
+  }
+
+  #creationBudgetRail .form_actions {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 7px;
+    border: 0;
+    padding: 0;
+  }
+
+  #creationBudgetRail .form_actions .dashboard_button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #creationBudgetRail .form_actions .dashboard_button:nth-child(n+3) {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding-inline: 16px;
+    background: #ffffff73;
+  }
+
+  #creationBudgetRail button[value="back"] span {
+    display: none;
+  }
+
+  .character_creation_page .creation_budget_rail .form_actions .dashboard_button {
+    border: 1px solid #ffffffbf;
+    border-radius: 23px;
+    color: #303735;
+    font: 600 clamp(11px, 3.2vw, 14px)/1.2 system-ui, sans-serif;
+    text-shadow: none;
+  }
+
+  .creation_dock button.dashboard_button--primary,
+  .character_creation_page .creation_budget_rail .form_actions .dashboard_button {
+    background: #ffffffc9;
+    box-shadow: inset 0 1px 2px #fff, 0 2px 6px #1020191a;
+  }
+
+  .character_creation_page .creation_budget_rail .form_actions .dashboard_button--danger {
+    color: #a12020;
+  }
+
+  .character_creation_page .creation_template_rail .form_actions .dashboard_button:disabled {
+    opacity: 0.5;
+    box-shadow: none;
+  }
+
+  .creation_dock :is(a, button):focus-visible,
+  .creation_budget_rail .dashboard_button:focus-visible {
+    outline: 2px solid #73532c;
+  }
+
+  .creation_dock .is-over {
+    color: #a12020;
+  }
+
+  .character_creation_page .creation_budget_rail {
+    bottom: calc(68px + var(--creation-bottom));
+    max-height: calc(100dvh - 86px - var(--creation-bottom) - env(safe-area-inset-top, 0px));
+    padding: 16px;
+    border-radius: 22px;
+    --line: #303735;
+    --ink: #303735;
+    --ink-soft: #44504b;
+  }
+
+  .creation_budget_rail .creation_budget_rail_body {
+    flex-shrink: 0;
+  }
+
+  @supports selector(:popover-open) {
+    .character_creation_page .creation_budget_rail[popover]:not(:popover-open) {
+      display: none;
+    }
+  }
+
+  @supports not selector(:popover-open) {
+    .character_creation_page .creation_budget_rail {
+      position: static;
+      margin: 8px;
+    }
+
+    .creation_dock button {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 400px) {
+  .creation_identity .char_info_table tr:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+}

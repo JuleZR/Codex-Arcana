@@ -12,6 +12,7 @@
     {% if request.user.settings.charsheet_design == "codex_os_27" %}
     <link rel="stylesheet" href="{% static 'css/charsheet/codex-os-27.css' %}?v=20261026-creation-colors" media="screen">
     {% endif %}
+    {% if not edit_mode %}<link rel="stylesheet" href="{% static 'css/dashboard/creation-mobile.css' %}?v=20261231k">{% endif %}
     <script defer src="{% static 'js/searchable_choices.js' %}?v=20261228-kami-options"></script>
   </head>
   <body class="charsheet-page {% if edit_mode %}character_edit_page{% else %}character_creation_page{% endif %}">
@@ -28,7 +29,7 @@
     {% endif %}
     {% if not edit_mode and not archetype_confirmation %}
       {% if archetypes or creation_templates %}
-        <aside class="creation_budget_rail creation_template_rail" aria-label="Charaktervorlagen">
+        <aside class="creation_budget_rail creation_template_rail" id="creationTemplateRail" aria-label="Charaktervorlagen">
           <h2>Vorlagen</h2>
           <div class="creation_budget_rail_body">
             {% if archetypes %}
@@ -178,7 +179,7 @@
                     <table class="skills_table" aria-label="Gewählte Fertigkeiten"><thead><tr class="skills_title_row"><th class="skills_title">Fertigkeiten</th><th>Rang</th>{% if draft_phase == 4 %}<th>Ausbau</th>{% endif %}</tr></thead><tbody>{% if draft_phase == 4 %}{% for row in phase_4_skill_rows %}{% for entry in row.entries %}<tr data-phase4-direct-row data-search="{{ row.name|lower }} {{ entry.specification|lower }}"{% if entry.base_level > 0 %} data-phase4-base-selected="1"{% endif %}><td class="skill_name">{% include "charsheet/partials/_creation_info_button.html" with category="Fertigkeit" %} {{ row.name }}{% if entry.specification %}: {{ entry.specification }}{% endif %}</td><td data-phase4-effective-value data-base="{{ entry.base_level }}">{{ entry.base_level|add:entry.value }}</td><td><input class="creation_sheet_value_input" type="number" min="0" max="10" value="{{ entry.value }}" data-phase4-sheet-value data-kind="skill" data-key="skill:{{ row.slug }}:{{ entry.specification }}"></td></tr>{% endfor %}{% endfor %}{% else %}{% for row in phase_2_skill_rows %}{% for entry in row.entries %}{% if entry.level > 0 %}<tr><td class="skill_name">{% include "charsheet/partials/_creation_info_button.html" with category="Fertigkeit" %} {{ row.name }}{% if entry.specification %}: {{ entry.specification }}{% endif %}</td><td>{{ entry.level }}</td></tr>{% endif %}{% endfor %}{% endfor %}{% endif %}</tbody></table>
                   </section>
                   <section class="language_wrapper creation_language_summary creation_sheet_section creation_sheet_section--complete" data-creation-section="languages-summary"{% if draft_phase == 4 %} data-phase4-filter-scope{% endif %}>
-                    <h2>Sprachen</h2>{% if draft_phase == 4 %}<input type="search" class="creation_sheet_search creation_phase4_search" placeholder="Sprache suchen" aria-label="Sprache suchen" data-phase4-direct-filter>{% endif %}<ul class="language_list" aria-label="Gewählte Sprachen">{% if draft_phase == 4 %}{% for row in phase_4_language_rows %}<li data-phase4-direct-row data-search="{{ row.name|lower }}"{% if row.base_level > 0 or row.base_write or row.base_mother %} data-phase4-base-selected="1"{% endif %}><span class="language_name" title="{{ row.name }}">{{ row.name }}</span><span class="language_dots" aria-hidden="true"><span class="dot{% if row.current_level >= 1 %} is-filled{% endif %}"></span><span class="dot{% if row.current_level >= 2 %} is-filled{% endif %}"></span><span class="dot{% if row.current_level >= 3 %} is-filled{% endif %}"></span><span class="dot literacy_dot{% if row.base_write or row.write_add %} is-filled{% endif %}"></span></span><label class="creation_language_level" title="Stufe"><input class="creation_sheet_value_input" type="number" min="{{ row.base_level }}" max="{{ row.max_level }}" value="{{ row.current_level }}" data-phase4-sheet-value data-phase4-language-level data-base="{{ row.base_level }}" data-kind="lang" data-key="lang:{{ row.slug }}" aria-label="{{ row.name }} Stufe"></label><label class="creation_language_write" title="Schrift"><input type="checkbox" data-phase4-sheet-write data-key="lang:{{ row.slug }}"{% if row.base_write or row.write_add %} checked{% endif %}{% if row.base_write %} disabled{% endif %}><span>S</span></label></li>{% endfor %}{% else %}{% for row in phase_2_language_rows %}{% if row.level > 0 or row.write or row.mother %}<li><span class="language_name">{{ row.name }}</span><span class="language_dots" aria-hidden="true"><span class="dot{% if row.level >= 1 %} is-filled{% endif %}"></span><span class="dot{% if row.level >= 2 %} is-filled{% endif %}"></span><span class="dot{% if row.level >= 3 %} is-filled{% endif %}"></span><span class="dot literacy_dot{% if row.write %} is-filled{% endif %}"></span></span></li>{% endif %}{% endfor %}{% endif %}</ul>
+                    <h2>Sprachen</h2>{% if draft_phase == 4 %}<input type="search" class="creation_sheet_search creation_phase4_search" placeholder="Sprache suchen" aria-label="Sprache suchen" data-phase4-direct-filter>{% endif %}<ul class="language_list" aria-label="Gewählte Sprachen">{% if draft_phase == 4 %}{% for row in phase_4_language_rows %}<li data-phase4-direct-row data-search="{{ row.name|lower }}"{% if row.base_level > 0 or row.base_write or row.base_mother %} data-phase4-base-selected="1"{% endif %}><span class="language_name" title="{{ row.name }}">{{ row.name }}</span><span class="language_dots" aria-hidden="true"><span class="dot{% if row.current_level >= 1 %} is-filled{% endif %}"></span><span class="dot{% if row.current_level >= 2 %} is-filled{% endif %}"></span><span class="dot{% if row.current_level >= 3 %} is-filled{% endif %}"></span><span class="dot literacy_dot{% if row.base_write or row.write_add %} is-filled{% endif %}"></span></span><span class="creation_language_level" title="Stufe"><input class="creation_sheet_value_input" type="number" min="{{ row.base_level }}" max="{{ row.max_level }}" value="{{ row.current_level }}" data-phase4-sheet-value data-phase4-language-level data-base="{{ row.base_level }}" data-kind="lang" data-key="lang:{{ row.slug }}" aria-label="{{ row.name }} Stufe"></span><label class="creation_language_write" title="Schrift"><input type="checkbox" data-phase4-sheet-write aria-label="Schrift – {{ row.name }}" data-key="lang:{{ row.slug }}"{% if row.base_write or row.write_add %} checked{% endif %}{% if row.base_write %} data-base-write disabled{% endif %}><span>S<span class="creation_mobile_suffix">chrift</span></span></label></li>{% endfor %}{% else %}{% for row in phase_2_language_rows %}{% if row.level > 0 or row.write or row.mother %}<li><span class="language_name">{{ row.name }}</span><span class="language_dots" aria-hidden="true"><span class="dot{% if row.level >= 1 %} is-filled{% endif %}"></span><span class="dot{% if row.level >= 2 %} is-filled{% endif %}"></span><span class="dot{% if row.level >= 3 %} is-filled{% endif %}"></span><span class="dot literacy_dot{% if row.write %} is-filled{% endif %}"></span></span></li>{% endif %}{% endfor %}{% endif %}</ul>
                   </section>
                 {% endif %}
 
@@ -189,7 +190,7 @@
                   </section>
                 {% endif %}
 
-                <section class="{% if draft_phase == 1 %}attribute_wrapper{% elif draft_phase == 2 %}skills_wrapper{% elif draft_phase == 3 %}traits_wrapper{% else %}p1_bottom_right{% endif %} creation_sheet_section creation_sheet_section--active" data-creation-section="{% if draft_phase == 1 %}properties{% elif draft_phase == 2 %}skills-languages{% elif draft_phase == 3 %}traits{% else %}advancement{% endif %}" data-section-status="active">
+                <section id="creationActive" class="{% if draft_phase == 1 %}attribute_wrapper{% elif draft_phase == 2 %}skills_wrapper{% elif draft_phase == 3 %}traits_wrapper{% else %}p1_bottom_right{% endif %} creation_sheet_section creation_sheet_section--active" data-creation-section="{% if draft_phase == 1 %}properties{% elif draft_phase == 2 %}skills-languages{% elif draft_phase == 3 %}traits{% else %}advancement{% endif %}" data-section-status="active">
                   <div class="creation_section_heading creation_section_heading--active">
                     <h2>{% if draft_phase == 1 %}Eigenschaften{% elif draft_phase == 2 %}Fertigkeiten &amp; Sprachen{% elif draft_phase == 3 %}Vorzüge &amp; Schwächen{% else %}Charakterausbau{% endif %}</h2>
                     <span>In Bearbeitung</span>
@@ -203,11 +204,11 @@
                       <p class="phase_points_value">{{ race.phase_1_points }}</p>
                     </article>
                     <article class="phase_points_card">
-                      <h4>Verbrauch</h4>
+                      <h4>Vergeben</h4>
                       <p id="phase1SpentValue" class="phase_points_value phase_counter_value">{{ phase_1_spent }}</p>
                     </article>
                     <article class="phase_points_card">
-                      <h4>Rest</h4>
+                      <h4>Verbleibende Punkte</h4>
                       <p id="phase1RemainingValue" class="phase_points_value">-</p>
                     </article>
                   </div>
@@ -218,7 +219,11 @@
                         {% for row in phase_1_rows %}
                           <tr>
                             <td class="attribute">{{ row.label }} <small>{{ row.min }}–{{ row.max }}</small></td>
-                            <td class="value"><input class="dashboard_input creation_attribute_input" type="number" name="attr_{{ row.short_name }}" min="{{ row.min }}" max="{{ row.max }}" value="{{ row.value }}" data-phase1-input data-min="{{ row.min }}" data-max="{{ row.max }}"></td>
+                            <td class="value">
+                              <button type="button" class="creation_attribute_step" data-step="-1" aria-label="{{ row.label }} senken">&minus;</button>
+                              <input class="dashboard_input creation_attribute_input" type="number" inputmode="numeric" aria-label="{{ row.label }}" name="attr_{{ row.short_name }}" min="{{ row.min }}" max="{{ row.max }}" value="{{ row.value }}" data-phase1-input data-min="{{ row.min }}" data-max="{{ row.max }}">
+                              <button type="button" class="creation_attribute_step" data-step="1" aria-label="{{ row.label }} erhöhen">+</button>
+                            </td>
                             <td class="mod"><span class="mod-badge" data-phase1-cost>{{ row.cost }}</span></td>
                           </tr>
                         {% endfor %}
@@ -251,7 +256,7 @@
                       <p id="phase2TotalSpentValue" class="phase_points_value phase_counter_value">{{ phase_2_skill_spent|add:phase_2_language_spent }}</p>
                     </article>
                     <article class="phase_points_card phase2_points_remaining">
-                      <h4>Rest</h4>
+                      <h4>Verbleibende Punkte</h4>
                       <p id="phase2RemainingValue" class="phase_points_value">-</p>
                     </article>
                   </div>
@@ -304,8 +309,8 @@
                               <tr data-creation-phase2-language-row data-slug="{{ row.slug }}" data-search="{{ row.name|lower }}">
                                 <td>{{ row.name }}</td>
                                 <td><input class="creation_sheet_value_input" type="number" min="0" max="{{ row.max_level }}" value="{{ row.level }}" data-creation-phase2-language-level></td>
-                                <td><input type="checkbox" {% if row.write %}checked{% endif %} data-creation-phase2-language-write></td>
-                                <td><input type="checkbox" {% if row.mother %}checked{% endif %} data-creation-phase2-language-mother></td>
+                                <td><label><input type="checkbox" aria-label="Schrift – {{ row.name }}" {% if row.write %}checked{% endif %} data-creation-phase2-language-write><span class="creation_language_option">Schrift</span></label></td>
+                                <td><label><input type="checkbox" aria-label="Muttersprache – {{ row.name }}" {% if row.mother %}checked{% endif %} data-creation-phase2-language-mother><span class="creation_language_option">Muttersprache</span></label></td>
                               </tr>
                             {% endfor %}
                           </tbody>
@@ -432,11 +437,11 @@
                       <p class="phase_points_value">{{ race.phase_3_points }}</p>
                     </article>
                     <article class="phase_points_card">
-                      <h4>Verbrauch</h4>
+                      <h4>Durch Schwächen erhalten</h4>
                       <p id="phase3SpentValue" class="phase_points_value phase_counter_value">{{ phase_3_spent }}</p>
                     </article>
                     <article class="phase_points_card">
-                      <h4>Rest</h4>
+                      <h4>Bis zum Limit</h4>
                       <p id="phase3RemainingValue" class="phase_points_value">-</p>
                     </article>
                   </div>
@@ -524,7 +529,11 @@
                                   <span class="creation_trait_actions">{% if row.rank_keys %}<button type="button" data-rank-add aria-label="{{ row.name }} +1">+</button><button type="button" data-rank-subtract aria-label="{{ row.name }} -1">&minus;</button>{% elif row.repeatable %}<button type="button" data-repeat-dis title="Weitere Instanz hinzufügen" aria-label="Weitere Instanz von {{ row.name }}">+</button><button type="button" data-phase3-dis-remove hidden title="Instanz entfernen" aria-label="Instanz entfernen">&minus;</button>{% endif %}</span>
                                 </div>
                               </td>
-                              <td><input class="creation_sheet_value_input" type="number" min="0" {% if row.rank_keys %}readonly data-rank-keys="{{ row.rank_keys }}" data-rank-field="dis_{{ row.slug }}"{% endif %} {% if row.max_level != None %}max="{{ row.max_level }}"{% endif %} value="{{ row.value }}" name="dis_{{ row.slug }}" data-phase3-dis-level></td>
+                              <td>
+                                <button type="button" class="creation_attribute_step" data-step="-1" aria-label="{{ row.name }} senken">&minus;</button>
+                                <input class="creation_sheet_value_input" type="number" inputmode="numeric" aria-label="{{ row.name }}" min="0" {% if row.rank_keys %}readonly data-rank-keys="{{ row.rank_keys }}" data-rank-field="dis_{{ row.slug }}"{% endif %} {% if row.max_level != None %}max="{{ row.max_level }}"{% endif %} value="{{ row.value }}" name="dis_{{ row.slug }}" data-phase3-dis-level>
+                                <button type="button" class="creation_attribute_step" data-step="1" aria-label="{{ row.name }} erhöhen">+</button>
+                              </td>
                               <td data-phase3-dis-cost>0</td>
                             </tr>
                           {% endfor %}
@@ -554,7 +563,7 @@
                       </article>
                     {% endif %}
                     <article class="phase_points_card phase4_points_rest_remaining"{% if not draft.unlimited_ep %} title="Übrige CP werden beim Finalisieren 1:1 als verfügbare EP gutgeschrieben. Die Gesamt-EP bleiben unverändert."{% endif %}>
-                      <h4>Gesamtbudget-Rest</h4>
+                      <h4>Verbleibende Punkte</h4>
                       <p id="phase4RestRemainingValue" class="phase_points_value">-</p>
                     </article>
                   </div>
@@ -955,15 +964,33 @@
                 {% endif %}
 
                 <div class="form_actions">
-                  <button type="submit" name="action" value="back" class="dashboard_button">Zurück</button>
+                  <button type="submit" name="action" value="back" class="dashboard_button" aria-label="Zurück" title="Zurück">
+                    <svg class="creation_action_icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+                    <span>Zurück</span>
+                  </button>
                   {% if draft_phase < 4 %}
-                    <button type="submit" name="action" value="next" class="dashboard_button dashboard_button--primary">Speichern &amp; weiter</button>
+                    <button type="submit" name="action" value="next" class="dashboard_button dashboard_button--primary">
+                      Speichern &amp; weiter
+                      <svg class="creation_action_icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                    </button>
                   {% else %}
-                    <button type="submit" name="action" value="finalize" class="dashboard_button dashboard_button--primary">Finalisieren</button>
+                    <button type="submit" name="action" value="finalize" class="dashboard_button dashboard_button--primary">
+                      Charakter erstellen
+                      <svg class="creation_action_icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+                    </button>
                   {% endif %}
-                  <a href="{% url 'dashboard' %}" class="dashboard_button">Später fortsetzen</a>
-                  <button type="button" class="dashboard_button" data-save-creation-template>Als Vorlage speichern</button>
-                  <a href="{% url 'create_character' %}?draft={{ draft.id }}&cancel_draft=1" class="dashboard_button dashboard_button--danger" aria-label="Charaktererschaffung verwerfen">Verwerfen</a>
+                  <a href="{% url 'dashboard' %}" class="dashboard_button">
+                    <svg class="creation_action_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/></svg>
+                    Später fortsetzen
+                  </a>
+                  <button type="button" class="dashboard_button" data-save-creation-template>
+                    <svg class="creation_action_icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM9 10h6m-3-3v6"/></svg>
+                    Als Vorlage speichern
+                  </button>
+                  <a href="{% url 'create_character' %}?draft={{ draft.id }}&cancel_draft=1" class="dashboard_button dashboard_button--danger" aria-label="Charaktererschaffung verwerfen">
+                    <svg class="creation_action_icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+                    Entwurf verwerfen
+                  </a>
                 </div>
               </div>
 
@@ -1004,8 +1031,8 @@
                 </div>
 
                 {% if form.non_field_errors %}<div class="form_error">{{ form.non_field_errors|striptags }}</div>{% endif %}
-                <div class="form_actions">
-                  <button type="submit"{% if edit_creation_basics %} name="action" value="save_basics"{% endif %} class="dashboard_button dashboard_button--primary">{% if edit_creation_basics %}Stammdaten übernehmen{% else %}Charaktererschaffung beginnen{% endif %}</button>
+                <div class="form_actions" id="creationStartActions">
+                  <button type="submit" form="creationStartForm"{% if edit_creation_basics %} name="action" value="save_basics"{% endif %} class="dashboard_button dashboard_button--primary">{% if edit_creation_basics %}Stammdaten übernehmen{% else %}Charaktererschaffung beginnen{% endif %}</button>
                   {% if edit_creation_basics %}<button type="button" class="dashboard_button" data-save-creation-template>Als Vorlage speichern</button>{% endif %}
                   <a href="{% if edit_creation_basics %}{% url 'create_character' %}?draft={{ draft.id }}{% else %}{% url 'dashboard' %}{% endif %}" class="dashboard_button">Zurück</a>
                 </div>
@@ -1056,6 +1083,35 @@
     </main>
     {% if draft and not edit_mode and not edit_creation_basics %}
       </form>
+    {% endif %}
+
+    {% if not edit_mode and not archetype_confirmation %}
+      <nav class="creation_dock" aria-label="Charaktererschaffung">
+        {% if draft and not edit_creation_basics %}
+          <a href="#sheetCharacterHeader">Stammdaten</a>
+          {% if draft_phase == 4 %}
+            <select class="creation_jump" aria-label="Ausbaubereich wählen">
+              <option value="">Ausbau</option>
+              <option value="[data-creation-section=properties]">Eigenschaften</option>
+              <option value="[data-creation-section=skills-languages]">Fertigkeiten</option>
+              <option value="[data-creation-section=languages-summary]">Sprachen</option>
+              <option value="[data-creation-section=traits]">Vorzüge</option>
+              <option value=".creation_phase4_direct_group">Schulen</option>
+              <option value=".creation_phase4_direct_group:last-child">Lektionen</option>
+            </select>
+          {% else %}
+            <a href="#creationActive">{% if draft_phase == 1 %}Eigenschaften{% elif draft_phase == 2 %}Fertigkeiten{% else %}Schwächen{% endif %}</a>
+          {% endif %}
+          <button type="button" popovertarget="creationBudgetRail" aria-controls="creationBudgetRail">
+            <span data-creation-balance>Punkte</span>
+            <svg class="creation_action_icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+          </button>
+        {% else %}
+          {% if archetypes or creation_templates %}
+            <button type="button" popovertarget="creationTemplateRail">Vorlagen</button>
+          {% endif %}
+        {% endif %}
+      </nav>
     {% endif %}
 
     {% if creation_templates or template_delete_confirmation %}
@@ -1147,15 +1203,80 @@
           window.setTimeout(dismiss, 15000);
         });
 
+        const compact = window.matchMedia("(max-width: 1180px)");
+        // Consume one pointer click per press. Keyboard activation has no click count.
+        const stepSelector = [
+          ".creation_attribute_step", "[data-attr-step]", "[data-rank-add]", "[data-rank-subtract]",
+          "[data-repeat-dis]", "[data-repeat-adv]", "[data-phase3-dis-remove]", "[data-remove-adv]",
+        ].join(", ");
+        const handledSteps = new WeakSet();
+        let heldNumber = null;
+        document.addEventListener("pointerdown", function (event) {
+          if (!compact.matches || event.button !== 0) return;
+          const button = event.target.closest(stepSelector);
+          if (button) handledSteps.delete(button);
+          const input = event.target.closest('.creation_sheet_section input[type="number"]');
+          heldNumber = input ? { input, pointerId: event.pointerId } : null;
+        }, true);
+        const releaseNumber = function (event) {
+          if (heldNumber?.pointerId === event.pointerId) heldNumber = null;
+        };
+        document.addEventListener("pointerup", releaseNumber, true);
+        document.addEventListener("pointercancel", releaseNumber, true);
+        // Native number spinners can auto-repeat while a finger is still down.
+        document.addEventListener("input", function (event) {
+          if (!compact.matches || !event.isTrusted || event.target !== heldNumber?.input || event.inputType) return;
+          if (heldNumber.value === undefined) {
+            heldNumber.value = event.target.value;
+          } else {
+            event.target.value = heldNumber.value;
+            event.stopImmediatePropagation();
+          }
+        }, true);
+        document.addEventListener("click", function (event) {
+          if (!compact.matches || event.detail === 0 || !window.PointerEvent) return;
+          const button = event.target.closest(stepSelector);
+          if (!button) return;
+          if (handledSteps.has(button)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+          handledSteps.add(button);
+        }, true);
+
+        const startActions = document.getElementById("creationStartActions");
+        const creationDock = document.querySelector(".creation_dock");
+        if (startActions && creationDock) {
+          const startForm = startActions.parentElement;
+          const submit = startActions.querySelector('button[type="submit"]');
+          const fullLabel = submit.textContent;
+          const syncStartActions = function () {
+            (compact.matches ? creationDock : startForm).appendChild(startActions);
+            submit.textContent = compact.matches
+              ? (submit.value === "save_basics" ? "Übernehmen" : "Beginnen")
+              : fullLabel;
+          };
+          syncStartActions();
+          compact.addEventListener("change", syncStartActions);
+        }
+
         const creationRail = document.querySelector(".creation_budget_rail");
         const creationFirstPage = document.getElementById("sheetCharacterHeader");
         if (creationRail && creationFirstPage) {
           const positionCreationRail = function () {
+            if (compact.matches) return;
             const pageBounds = creationFirstPage.getBoundingClientRect();
             creationRail.style.left = `${pageBounds.left - creationRail.offsetWidth - 10}px`;
             creationRail.style.top = `${pageBounds.top}px`;
           };
-          positionCreationRail();
+          const syncCreationRail = function () {
+            creationRail.toggleAttribute("popover", compact.matches);
+            creationRail.style.removeProperty("left");
+            creationRail.style.removeProperty("top");
+            positionCreationRail();
+          };
+          syncCreationRail();
+          compact.addEventListener("change", syncCreationRail);
           window.addEventListener("resize", positionCreationRail);
           window.addEventListener("scroll", positionCreationRail, { passive: true });
           const creationRailObserver = new ResizeObserver(positionCreationRail);
@@ -1169,6 +1290,19 @@
         );
         if (creationBudgetRailBody && activeBudgetGrid) {
           creationBudgetRailBody.appendChild(activeBudgetGrid);
+          const balance = activeBudgetGrid.querySelector('[id$="RemainingValue"]');
+          const dockBalance = document.querySelector("[data-creation-balance]");
+          if (balance && dockBalance) {
+            const updateBalance = function () {
+              const points = Number(balance.textContent);
+              if (!Number.isFinite(points)) return;
+              const amount = Math.abs(points) + (Math.abs(points) === 1 ? " Punkt" : " Punkte");
+              dockBalance.textContent = amount + (points < 0 ? " zu viel" : " übrig");
+              dockBalance.classList.toggle("is-over", points < 0);
+            };
+            updateBalance();
+            new MutationObserver(updateBalance).observe(balance, { childList: true, characterData: true, subtree: true });
+          }
         }
         const creationDraftActions = document.querySelector("#creationDraftForm .form_actions");
         if (creationBudgetRailBody && creationDraftActions) {
@@ -1258,6 +1392,8 @@
               const current = Number.parseInt(input.value, 10);
               const safeValue = clamp(Number.isNaN(current) ? fallback : current, fallback, Number.isNaN(maxValue) ? fallback : maxValue);
               input.value = String(safeValue);
+              input.previousElementSibling.disabled = safeValue <= minValue;
+              input.nextElementSibling.disabled = safeValue >= maxValue;
 
               const cost = maxValue > 0 ? calcAttributeCost(safeValue, maxValue) : 0;
               spent += cost;
@@ -1282,6 +1418,12 @@
           };
 
           phase1Inputs.forEach(function (input) {
+            input.parentElement.querySelectorAll(".creation_attribute_step").forEach(function (button) {
+              button.addEventListener("click", function () {
+                input.stepUp(Number(button.dataset.step));
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+              });
+            });
             input.addEventListener("input", recalculatePhase1Spent);
             input.addEventListener("change", recalculatePhase1Spent);
           });
@@ -1891,6 +2033,15 @@
           });
         });
 
+        const stepTrait = function (input, minimum, delta) {
+          const current = Number(input.value);
+          if (delta > 0) {
+            input.value = String(input.value === "" ? minimum : Math.max(minimum, current + 1));
+          } else {
+            input.value = current === 0 ? "" : String(current <= minimum ? 0 : current - 1);
+          }
+        };
+
         const phase3DisCartBody = document.getElementById("phase3DisCartBody");
         const phase3BudgetValue = document.getElementById("phase3BudgetValue");
         const phase3SpentValue = document.getElementById("phase3SpentValue");
@@ -1940,6 +2091,10 @@
             const unselected = row.dataset.min === "0" && levelInput.value === "";
             const level = clamp(toInt(levelInput.value, 0), 0, maxLevel);
             levelInput.value = unselected ? "" : String(level);
+            if (row.hasAttribute("data-phase3-sheet-row")) {
+              levelInput.previousElementSibling.disabled = unselected || (level === 0 && row.dataset.min !== "0");
+              levelInput.nextElementSibling.disabled = !unselected && level >= maxLevel;
+            }
             row.classList.toggle("is-selected", !unselected && (level > 0 || row.dataset.min === "0"));
             const cost = traitCostForLevel(level, ppl, row.dataset.pointCurve || "");
             if (labelBaseEl && formulaEl) {
@@ -1980,6 +2135,17 @@
               phase3ValidationHint.textContent = spent > budget ? "Zu viele Punkte gesammelt." : "";
             }
           };
+
+          phase3DisCartBody.addEventListener("click", function (event) {
+            const button = event.target.closest(".creation_attribute_step");
+            if (!compact.matches || !button) return;
+            const row = button.closest("[data-phase3-sheet-row]");
+            const input = row.querySelector("[data-phase3-dis-level]");
+            button.focus({ preventScroll: true });
+            // A blank value and an explicitly selected level zero are distinct.
+            stepTrait(input, Number(row.dataset.min), Number(button.dataset.step));
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          });
 
           const bindDisRow = function (row) {
             const repeat = row.querySelector("[data-repeat-dis]");
@@ -2533,6 +2699,10 @@
             const premiumThreshold = hasExtension ? originalMax - 2 : max - 2;
             source.dataset.max = String(max);
             source.dataset.premiumThreshold = String(premiumThreshold);
+            if (compact.matches) {
+              const strength = document.querySelector('[data-phase4-sheet-value][data-key="attr:ST"]');
+              if (strength) updatePhase4Steps(strength);
+            }
             const meta = source.querySelector(".phase2_lang_meta");
             if (meta) {
               meta.textContent = `Basis ${source.dataset.base || 0} | Max ${max}`;
@@ -3101,6 +3271,7 @@
               input.addEventListener("change", () => syncPhase4SheetValue(input));
               bindRepeatAdvantage(clone);
               syncPhase4SheetValue(input);
+              updatePhase4Steps(input);
               clone.querySelectorAll("select, input[name]").forEach(field => field.value = "");
               refreshTotals();
             });
@@ -3348,12 +3519,146 @@
 
           ensureEmptyRow();
           refreshTotals();
+
+          const jump = document.querySelector(".creation_jump");
+          jump?.addEventListener("change", function () {
+            if (!jump.value) return;
+            phase4DraftForm.querySelector(jump.value)?.scrollIntoView({ block: "start" });
+            jump.selectedIndex = 0;
+          });
+
+          const phase4Numbers = "[data-phase4-sheet-value], .vampire_creation_field input[type=number]";
+          function updatePhase4Steps(input) {
+            const group = input.closest(".creation_steps, .creation_attr_adjust");
+            if (!group || !compact.matches) return;
+            const kind = input.dataset.kind;
+            const value = input.valueAsNumber;
+            const zeroSelectable = kind === "adv" && input.dataset.min === "0";
+            let max = input.max === "" ? Infinity : Number(input.max);
+            if (kind === "attr") {
+              const source = findPhase4SheetSource(kind, input.dataset.key);
+              if (source) max = Number(source.dataset.max) - Number(source.dataset.base);
+            } else if (kind === "skill") {
+              const base = input.closest("tr").querySelector("[data-phase4-effective-value]").dataset.base;
+              max -= Number(base);
+            }
+            group.firstElementChild.disabled = input.value === "" || (!zeroSelectable && value <= Number(input.min));
+            group.lastElementChild.disabled = value >= max;
+            if (kind === "lang") {
+              const row = input.closest("li");
+              const write = row.querySelector("[data-phase4-sheet-write]");
+              if (!write.hasAttribute("data-base-write")) {
+                write.disabled = value < 3;
+                if (write.disabled) {
+                  write.checked = false;
+                  row.querySelector(".literacy_dot").classList.remove("is-filled");
+                }
+              }
+            }
+          }
+          const syncPhase4Steps = function () {
+            phase4DraftForm.querySelectorAll(phase4Numbers).forEach(function (input) {
+              const group = input.closest(".creation_steps");
+              if (!compact.matches) {
+                if (group) group.replaceWith(input);
+                if (input.dataset.kind === "lang") {
+                  const write = input.closest("li").querySelector("[data-phase4-sheet-write]");
+                  write.disabled = write.hasAttribute("data-base-write");
+                }
+                if (input.dataset.kind === "attr") {
+                  input.parentElement.querySelectorAll("button").forEach(button => button.disabled = false);
+                }
+                return;
+              }
+              if (!group && input.dataset.kind !== "attr") {
+                const wrapper = document.createElement("span");
+                wrapper.className = "creation_steps";
+                const row = input.closest("[data-phase4-direct-row], .vampire_creation_field");
+                const name = row.querySelector(".trait_line_text, .language_name, label")?.textContent.trim()
+                  || row.dataset.search;
+                const makeButton = function (delta) {
+                  const button = document.createElement("button");
+                  button.type = "button";
+                  button.className = "creation_attribute_step";
+                  button.dataset.step = delta;
+                  button.textContent = delta < 0 ? "−" : "+";
+                  button.setAttribute("aria-label", name + (delta < 0 ? " senken" : " erhöhen"));
+                  return button;
+                };
+                input.before(wrapper);
+                wrapper.append(makeButton(-1), input, makeButton(1));
+              }
+              updatePhase4Steps(input);
+            });
+          };
+          phase4DraftForm.addEventListener("click", function (event) {
+            const button = event.target.closest(".creation_steps button");
+            if (!button || !compact.matches) return;
+            const input = button.parentElement.querySelector("input");
+            const delta = Number(button.dataset.step);
+            button.focus({ preventScroll: true });
+            if (input.dataset.kind === "adv") {
+              stepTrait(input, toInt(input.dataset.min, 0), delta);
+            } else {
+              input.stepUp(delta);
+            }
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          phase4DraftForm.addEventListener("input", function (event) {
+            if (event.target.matches(phase4Numbers)) updatePhase4Steps(event.target);
+          });
+          compact.addEventListener("change", syncPhase4Steps);
+          syncPhase4Steps();
         }
 
         const findPhase2SkillCartRow = function (slug, specification) {
           return Array.from(document.querySelectorAll("[data-phase2-skill-cart-item]")).find(function (row) {
             return row.dataset.slug === slug && (row.dataset.specification || "") === (specification || "");
           }) || null;
+        };
+
+        const bindPhase2Steps = function (input) {
+          const row = input.closest("tr");
+          const nameCell = row.cells[0].cloneNode(true);
+          nameCell.querySelector(".tooltip_target")?.remove();
+          const name = nameCell.textContent.trim();
+          input.setAttribute("aria-label", name);
+          const makeStep = function (delta) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "creation_attribute_step";
+            button.textContent = delta < 0 ? "−" : "+";
+            button.setAttribute("aria-label", name + (delta < 0 ? " senken" : " erhöhen"));
+            button.addEventListener("click", function () {
+              // Keep the row in place during repeated taps, including on Safari.
+              button.focus({ preventScroll: true });
+              input.stepUp(delta);
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            return button;
+          };
+          const minus = makeStep(-1);
+          const plus = makeStep(1);
+          const updateSteps = function () {
+            minus.disabled = input.valueAsNumber <= Number(input.min);
+            plus.disabled = input.valueAsNumber >= Number(input.max);
+          };
+          const syncSteps = function () {
+            if (compact.matches) {
+              input.inputMode = "numeric";
+              input.before(minus);
+              input.after(plus);
+              row.addEventListener("input", updateSteps);
+              updateSteps();
+            } else {
+              input.removeAttribute("inputmode");
+              minus.remove();
+              plus.remove();
+              row.removeEventListener("input", updateSteps);
+            }
+          };
+          compact.addEventListener("change", syncSteps);
+          syncSteps();
         };
 
         const syncSheetSkillRow = function (sheetRow) {
@@ -3385,6 +3690,7 @@
           if (input) {
             input.addEventListener("input", function () { syncSheetSkillRow(row); });
             input.addEventListener("change", function () { syncSheetSkillRow(row); });
+            bindPhase2Steps(input);
           }
         });
 
@@ -3422,6 +3728,7 @@
                 const sheetInput = sheetRow.querySelector("[data-creation-phase2-skill-value]");
                 sheetInput.addEventListener("input", function () { syncSheetSkillRow(sheetRow); });
                 sheetInput.addEventListener("change", function () { syncSheetSkillRow(sheetRow); });
+                bindPhase2Steps(sheetInput);
                 row.parentNode.insertBefore(sheetRow, row);
               });
             }
@@ -3478,13 +3785,30 @@
             cartMother.checked = sheetMother.checked;
             cartMother.dispatchEvent(new Event("change", { bubbles: true }));
           }
+          if (compact.matches && cartLevel && cartWrite) {
+            sheetLevel.value = cartLevel.value;
+            sheetWrite.checked = cartWrite.checked;
+            sheetWrite.disabled = cartWrite.disabled;
+          }
         };
 
         Array.from(document.querySelectorAll("[data-creation-phase2-language-row]")).forEach(function (row) {
-          row.querySelectorAll("input").forEach(function (input) {
-            input.addEventListener("input", function () { syncSheetLanguageRow(row); });
-            input.addEventListener("change", function () { syncSheetLanguageRow(row); });
+          const level = row.querySelector("[data-creation-phase2-language-level]");
+          const mother = row.querySelector("[data-creation-phase2-language-mother]");
+          const write = row.querySelector("[data-creation-phase2-language-write]");
+          const syncWriteAvailability = function () {
+            write.disabled = compact.matches && level.valueAsNumber < 3;
+          };
+          syncWriteAvailability();
+          compact.addEventListener("change", syncWriteAvailability);
+          row.addEventListener("input", function (event) {
+            if (compact.matches && event.target === level) mother.checked = false;
+            syncSheetLanguageRow(row);
           });
+          row.addEventListener("change", function () {
+            if (!compact.matches) syncSheetLanguageRow(row);
+          });
+          bindPhase2Steps(level);
         });
 
         const phase2SkillSheetBody = document.querySelector(".creation_phase2_skills_table tbody");
