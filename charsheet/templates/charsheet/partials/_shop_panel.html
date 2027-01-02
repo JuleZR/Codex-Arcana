@@ -1,3 +1,4 @@
+{% load card_sources %}
 {% load static %}
 {% with cp=character.available_cp %}
 <div class="market_overlay" id="shopOverlay" hidden>
@@ -151,6 +152,7 @@
                             data-shop-shield-pb="{{ item.stats.shield_parade_bonus|default:'' }}"
                             data-shop-min-st="{{ item.stats.min_st|default_if_none:'' }}"
                           >
+                            {% card_sources "Item" item.id %}
                             <td class="shop_item_name">
                               {{ item.quality_prices|json_script }}
                               <button type="button" class="market_pick" data-shop-pick title="Zum Warenkorb">{{ item.name }}</button>

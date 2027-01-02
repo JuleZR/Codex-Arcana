@@ -1,3 +1,4 @@
+{% load card_sources %}
 <section class="payday-window payday-window--large sheet-window" id="learnWindow" aria-hidden="true" data-force-close="{% if close_learn_window_once %}1{% else %}0{% endif %}">
   <div class="payday-window__titlebar sheet-window__header" id="learnWindowHandle">
     <div class="sheet-window__heading">
@@ -325,6 +326,7 @@
                         <tbody>
                           {% for row in group.rows %}
                             <tr data-learn-source data-kind="trait" data-key="trait:{{ row.slug }}" data-repeatable="{% if row.repeatable %}1{% else %}0{% endif %}" data-owned="{% if row.is_owned %}1{% else %}0{% endif %}" data-slug="{{ row.slug }}" data-name="{{ row.name }}" data-trait-type="{{ row.trait_type }}" data-base="{{ row.base_level }}" data-min="{{ row.min_level }}" data-max="{{ row.max_level|default_if_none:'' }}" data-ppl="{{ row.points_per_level }}" data-point-curve="{% if row.points_by_level %}{{ row.points_by_level|join:',' }}{% endif %}" data-has-specification="{% if row.has_specification %}1{% else %}0{% endif %}" data-specification-options="{{ row.specification_options_json|escape }}" data-entity-choices="{{ row.entity_choices_json|escape }}" data-specification-option="{{ row.specification_option_id|default:'' }}" data-specification="{{ row.specification }}" data-learn-search="{{ row.name|lower }} {{ group.name|lower }}" tabindex="0" role="button" aria-label="{{ row.name }} aendern"{% if row.description %} class="tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.description }}"{% endif %}>
+                              {% card_sources "Trait" row.slug "slug" %}
                               <td class="shop_item_name">{{ row.name }}{% if row.instance_label %}<small>{{ row.instance_label }}</small>{% endif %}</td>
                               <td class="shop_item_price shop_item_price--meta">
                                 <span class="learn_meta_inline" aria-label="Aktuelles Level {{ row.base_level }}, Minimum {{ row.min_level }}, Maximum {{ row.max_level|default_if_none:"unbegrenzt" }}, {{ row.points_display }} EP">
@@ -362,6 +364,7 @@
                           {% for row in group.rows %}
                             {% if row.kind == "skill-cs" %}
                               <tr data-learn-source data-kind="skill-cs" data-key="skill-cs:{{ row.cs_id }}" data-cs-id="{{ row.cs_id }}" data-slug="{{ row.slug }}" data-name="{{ row.name }}" data-base="{{ row.base_level }}" data-max="{{ row.max_level|default:10 }}" data-above-base-cost="{{ row.above_base_cost|default:2 }}" data-learn-search="{{ row.name|lower }} {{ group.name|lower }} skill fertigkeit spezialisierung" tabindex="0" role="button" aria-label="{{ row.name }} steigern"{% if row.description %} class="tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.description }}"{% endif %}>
+                                {% card_sources "Skill" row.slug "slug" %}
                                 <td class="shop_item_name">{{ row.name }}</td>
                                 <td class="shop_item_price shop_item_price--meta">
                                   <span class="learn_meta_inline" aria-label="Aktuelles Level {{ row.base_level }}">
@@ -373,6 +376,7 @@
                               </tr>
                             {% elif row.kind == "skill-new-spec" %}
                               <tr data-learn-source data-kind="skill-new-spec" data-slug="{{ row.slug }}" data-name="{{ row.name }}" data-max="{{ row.max_level|default:10 }}" data-above-base-cost="{{ row.above_base_cost|default:2 }}" data-learn-search="{{ row.name|lower }} {{ group.name|lower }} skill fertigkeit neu spezifikation" tabindex="0" role="button" aria-label="{{ row.name }} mit neuer Spezialisierung lernen"{% if row.description %} class="tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.description }}"{% endif %}>
+                                {% card_sources "Skill" row.slug "slug" %}
                                 <td class="shop_item_name">{{ row.name }} <span class="learn_spec_badge">+ Neu</span></td>
                                 <td class="shop_item_price shop_item_price--meta">
                                   <span class="learn_meta_inline">
@@ -384,6 +388,7 @@
                               </tr>
                             {% else %}
                               <tr data-learn-source data-kind="skill" data-key="skill:{{ row.slug }}" data-slug="{{ row.slug }}" data-name="{{ row.name }}" data-base="{{ row.base_level }}" data-max="{{ row.max_level|default:10 }}" data-above-base-cost="{{ row.above_base_cost|default:2 }}" data-learn-search="{{ row.name|lower }} {{ group.name|lower }} skill fertigkeit" tabindex="0" role="button" aria-label="{{ row.name }} steigern"{% if row.description %} class="tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.description }}"{% endif %}>
+                                {% card_sources "Skill" row.slug "slug" %}
                                 <td class="shop_item_name">{{ row.name }}</td>
                                 <td class="shop_item_price shop_item_price--meta">
                                   <span class="learn_meta_inline" aria-label="Aktuelles Level {{ row.base_level }}">
@@ -453,6 +458,7 @@
                         <tbody>
                           {% for row in group.rows %}
                             <tr data-learn-source data-kind="school" data-key="school:{{ row.id }}" data-id="{{ row.id }}" data-name="{{ row.name }}" data-base="{{ row.base_level }}" data-max="{{ row.max_level }}" data-learn-search="{{ row.name|lower }} {{ group.name|lower }} schule" tabindex="0" role="button" aria-label="{{ row.name }} steigern"{% if row.description %} class="tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.description }}"{% endif %}>
+                              {% card_sources "School" row.id %}
                               <td class="shop_item_name">
                                 <span class="learn_option_name">
                                   <span class="learn_option_symbols" aria-hidden="true">
@@ -607,6 +613,7 @@
                               data-tooltip-side="left"
                               data-tooltip="{% if row.fluff_quote %}[[LESSONQUOTE]]&#10;{{ row.fluff_quote }}&#10;{% if row.fluff_quote_speaker %}[[SPEAKER:{{ row.fluff_quote_speaker }}]]&#10;{% endif %}[[/LESSONQUOTE]]&#10;&#10;{% endif %}{{ row.description }}&#10;&#10;Voraussetzungen: {{ row.requirements_display }}"
                             >
+                              {% card_sources "Lesson" row.id %}
                               <td class="shop_item_name">
                                 <span class="learn_option_name">
                                   {% if row.symbols %}
@@ -680,6 +687,7 @@
                               aria-label="{{ row.name }} lernen"
                               {% if row.description %}class="tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.description }}"{% endif %}
                             >
+                              {% card_sources "Item" row.item_id %}
                               <td class="shop_item_name">{{ row.name }}</td>
                               <td class="shop_item_price shop_item_price--meta">
                                 <span class="learn_meta_inline" aria-label="{{ row.brew_type }}, {{ row.craft_ep_cost }} EP{% if row.craft_mw is not None %}, MW {{ row.craft_mw }}{% endif %}">
@@ -865,6 +873,7 @@
                                 aria-label="{{ row.name }} lernen"
                                 {% if row.description %}class="tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.description }}"{% endif %}
                               >
+                                {% card_sources "Spell" row.spell_id %}
                                 <td class="shop_item_name">
                                   <span class="learn_option_name">
                                     <span class="learn_spell_symbol" title="{{ row.owner_name }}" aria-hidden="true">
@@ -901,6 +910,7 @@
                                 aria-label="{{ row.name }} lernen"
                                 {% if row.description %}class="tooltip_target" data-tooltip-side="left" data-tooltip="{{ row.description }}"{% endif %}
                               >
+                                {% card_sources "Aspect" row.aspect_id %}
                                 <td class="shop_item_name">{{ row.name }}</td>
                                 <td class="shop_item_price shop_item_price--meta">
                                   <span class="learn_meta_inline" aria-label="Aspekt, Maximum {{ row.max_level }}, {{ row.cost_per_level }} EP pro Stufe">
@@ -929,7 +939,7 @@
                       <p>Diese Merkmale werden automatisch zugeordnet.</p>
                       <table class="shop_table"><tbody>
                         {% for row in group.traits %}
-                          <tr data-learn-source data-kind="vampire-trait" data-key="vampire-trait:{{ row.slug }}" data-name="{{ row.name }}" data-base="{{ row.rank }}" data-tooltip="{{ row.description }}" data-locked-reason="Automatisch zugeordnet" data-learn-search="{{ row.name|lower }} {{ group.label|lower }} vampir merkmal" tabindex="0" role="button" aria-disabled="true" aria-label="{{ row.name }} ansehen"><td class="shop_item_name">{{ row.name }}</td><td class="shop_item_price">Rang {{ row.rank }} · {{ row.source }}</td></tr>
+                          <tr data-learn-source data-kind="vampire-trait" data-key="vampire-trait:{{ row.slug }}" data-name="{{ row.name }}" data-base="{{ row.rank }}" data-tooltip="{{ row.description }}" data-locked-reason="Automatisch zugeordnet" data-learn-search="{{ row.name|lower }} {{ group.label|lower }} vampir merkmal" tabindex="0" role="button" aria-disabled="true" aria-label="{{ row.name }} ansehen"><td class="shop_item_name">{{ row.name }}</td><td class="shop_item_price">Rang {{ row.rank }} · {{ row.source }}</td>{% card_sources "VampireTrait" row.slug "slug" %}</tr>
                         {% endfor %}
                       </tbody></table>
                     </section>
@@ -944,10 +954,10 @@
                   <section class="shop_group" data-learn-group data-collapse-key="vampire:powers">
                     <header class="learn_group_heading"><span>Vampirkräfte</span><span class="shop_group_count">{{ vampire_panel.available_powers|length }}</span></header>
                     <table class="shop_table"><tbody>
-                      {% for row in vampire_panel.available_powers %}<tr data-learn-source data-kind="vampire-power" data-key="vampire-power:{{ row.id }}" data-id="{{ row.id }}" data-name="{{ row.name }}" data-base="{{ row.level }}" data-max="{{ row.max_level }}" data-unit-cost="{{ row.cost_with_weakness }}" data-cost-with-weakness="{{ row.cost_with_weakness }}" data-cost-without-weakness="{{ row.cost_without_weakness }}" data-can-choose-without-weakness="{% if row.can_choose_without_weakness %}1{% else %}0{% endif %}" data-weakness="{{ row.weakness }}" data-learn-search="{{ row.name|lower }} vampir kraft {{ row.weakness|lower }}" class="tooltip_target" data-tooltip-side="left" data-tooltip-mode="card" data-tooltip-card-variant="spell" data-tooltip-title="{{ row.name|escape }}" data-tooltip-subtitle="Vampirkraft{% if row.level and row.max_level > 1 %} · Rang {{ row.level }}{% endif %}" data-tooltip="{{ row.description|default:'Keine Beschreibung' }}" data-tooltip-effect="{{ row.description|default:'Keine Beschreibung' }}" data-tooltip-weakness="{{ row.weakness }}" tabindex="0" role="button" aria-label="{{ row.name }} lernen"><td class="shop_item_name">{{ row.name }}{% if row.level and row.max_level > 1 %} ({{ row.level }}){% endif %}</td><td class="shop_item_price">{% if row.can_choose_without_weakness %}{{ row.cost_with_weakness }} / {{ row.cost_without_weakness }}{% else %}{{ row.cost_with_weakness }}{% endif %} EP</td></tr>{% empty %}<tr><td colspan="2">Keine weiteren Vampirkräfte verfügbar.</td></tr>{% endfor %}
+                      {% for row in vampire_panel.available_powers %}<tr data-learn-source data-kind="vampire-power" data-key="vampire-power:{{ row.id }}" data-id="{{ row.id }}" data-name="{{ row.name }}" data-base="{{ row.level }}" data-max="{{ row.max_level }}" data-unit-cost="{{ row.cost_with_weakness }}" data-cost-with-weakness="{{ row.cost_with_weakness }}" data-cost-without-weakness="{{ row.cost_without_weakness }}" data-can-choose-without-weakness="{% if row.can_choose_without_weakness %}1{% else %}0{% endif %}" data-weakness="{{ row.weakness }}" data-learn-search="{{ row.name|lower }} vampir kraft {{ row.weakness|lower }}" class="tooltip_target" data-tooltip-side="left" data-tooltip-mode="card" data-tooltip-card-variant="spell" data-tooltip-title="{{ row.name|escape }}" data-tooltip-subtitle="Vampirkraft{% if row.level and row.max_level > 1 %} · Rang {{ row.level }}{% endif %}" data-tooltip="{{ row.description|default:'Keine Beschreibung' }}" data-tooltip-effect="{{ row.description|default:'Keine Beschreibung' }}" data-tooltip-weakness="{{ row.weakness }}" tabindex="0" role="button" aria-label="{{ row.name }} lernen"><td class="shop_item_name">{{ row.name }}{% if row.level and row.max_level > 1 %} ({{ row.level }}){% endif %}</td><td class="shop_item_price">{% if row.can_choose_without_weakness %}{{ row.cost_with_weakness }} / {{ row.cost_without_weakness }}{% else %}{{ row.cost_with_weakness }}{% endif %} EP</td>{% card_sources "VampirePower" row.id %}</tr>{% empty %}<tr><td colspan="2">Keine weiteren Vampirkräfte verfügbar.</td></tr>{% endfor %}
                     </tbody></table>
                   </section>
-                  {% if vampire_panel.owned_powers %}<section class="shop_group" data-learn-group data-collapse-key="vampire:owned-powers"><header class="learn_group_heading"><span>Erlernte Vampirkräfte</span><span class="shop_group_count">{{ vampire_panel.owned_powers|length }}</span></header><table class="shop_table"><tbody>{% for row in vampire_panel.owned_powers %}<tr data-learn-source data-kind="vampire-power-remove" data-key="vampire-power-remove:{{ row.id }}" data-id="{{ row.id }}" data-name="{{ row.name }} {% if row.level > 1 %}Rang verringern{% else %}verlernen{% endif %}" data-max="1" data-unit-cost="-{{ row.refund }}" data-learn-search="{{ row.name|lower }} vampir kraft verlernen rang verringern" class="tooltip_target" data-tooltip-side="left" data-tooltip-mode="card" data-tooltip-card-variant="spell" data-tooltip-title="{{ row.name|escape }}" data-tooltip-subtitle="Vampirkraft{% if row.can_be_learned_multiple_times %} · Rang {{ row.level }}{% endif %}" data-tooltip="{{ row.description|default:'Keine Beschreibung' }}" data-tooltip-effect="{{ row.description|default:'Keine Beschreibung' }}" data-tooltip-weakness="{{ row.weakness }}" tabindex="0" role="button" aria-label="{{ row.name }} {% if row.level > 1 %}Rang verringern{% else %}verlernen{% endif %}"><td class="shop_item_name">{{ row.name }}{% if row.can_be_learned_multiple_times %} ({{ row.level }}){% endif %}</td><td class="shop_item_price">−{{ row.refund }} EP</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+                  {% if vampire_panel.owned_powers %}<section class="shop_group" data-learn-group data-collapse-key="vampire:owned-powers"><header class="learn_group_heading"><span>Erlernte Vampirkräfte</span><span class="shop_group_count">{{ vampire_panel.owned_powers|length }}</span></header><table class="shop_table"><tbody>{% for row in vampire_panel.owned_powers %}<tr data-learn-source data-kind="vampire-power-remove" data-key="vampire-power-remove:{{ row.id }}" data-id="{{ row.id }}" data-name="{{ row.name }} {% if row.level > 1 %}Rang verringern{% else %}verlernen{% endif %}" data-max="1" data-unit-cost="-{{ row.refund }}" data-learn-search="{{ row.name|lower }} vampir kraft verlernen rang verringern" class="tooltip_target" data-tooltip-side="left" data-tooltip-mode="card" data-tooltip-card-variant="spell" data-tooltip-title="{{ row.name|escape }}" data-tooltip-subtitle="Vampirkraft{% if row.can_be_learned_multiple_times %} · Rang {{ row.level }}{% endif %}" data-tooltip="{{ row.description|default:'Keine Beschreibung' }}" data-tooltip-effect="{{ row.description|default:'Keine Beschreibung' }}" data-tooltip-weakness="{{ row.weakness }}" tabindex="0" role="button" aria-label="{{ row.name }} {% if row.level > 1 %}Rang verringern{% else %}verlernen{% endif %}"><td class="shop_item_name">{{ row.name }}{% if row.can_be_learned_multiple_times %} ({{ row.level }}){% endif %}</td><td class="shop_item_price">−{{ row.refund }} EP</td>{% card_sources "VampirePower" row.id %}</tr>{% endfor %}</tbody></table></section>{% endif %}
                   {% if vampire_panel.buyoff_options %}<section class="shop_group" data-learn-group data-collapse-key="vampire:buyoff"><header class="learn_group_heading"><span>Schwächen freikaufen</span><span class="shop_group_count">{{ vampire_panel.buyoff_options|length }}</span></header><table class="shop_table"><tbody>{% for row in vampire_panel.buyoff_options %}<tr data-learn-source data-kind="vampire-buyoff" data-key="vampire-buyoff:{{ row.id }}" data-id="{{ row.id }}" data-name="{{ row.name }}" data-unit-cost="{{ row.cost }}" data-learn-search="{{ row.name|lower }} {{ row.weakness|lower }} schwäche entfernen freikaufen" tabindex="0" role="button" aria-label="Schwäche von {{ row.name }} entfernen"><td class="shop_item_name">{{ row.name }}</td><td class="shop_item_price">{{ row.cost }} EP</td></tr>{% endfor %}</tbody></table></section>{% endif %}
                 </section>
               {% endif %}

@@ -1,3 +1,4 @@
+{% load card_sources %}
 {% load static %}
 <section class="market_tabs__panel" id="shop-panel-sell" role="tabpanel"
          aria-labelledby="shop-tab-sell" data-tab-panel data-shop-mode-panel="sell" hidden>
@@ -36,6 +37,7 @@
               data-shop-quality="{{ item.quality }}"
               data-shop-shows-quality="{{ item.shows_quality|yesno:'1,0' }}"
             >
+              {% card_sources "Item" item.item_id %}
               <td class="shop_item_name">
                 <button type="button" class="market_pick" data-shop-pick title="Zum Warenkorb">{{ item.name }}</button>
               </td>

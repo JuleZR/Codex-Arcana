@@ -715,7 +715,6 @@ class SubstanceStats(models.Model):
     dosage_notes = models.TextField("Dosierung", blank=True)
     addiction_notes = models.TextField("Abhängigkeit", blank=True)
     special_rules = models.TextField("Sonderregeln", blank=True)
-    source_reference = models.TextField("Quelle", blank=True)
 
     def clean(self):
         super().clean()

@@ -1,5 +1,7 @@
 """Existing card catalog entries and their separately maintained MP rules."""
 
+from django.db.models import prefetch_related_objects
+
 from charsheet.models import (
     CreaturePowerRule,
     CreatureSpecialSkill,
@@ -55,6 +57,10 @@ def selection_source(rule, selection):
 
 
 def catalog_definitions(catalog):
+    prefetch_related_objects(
+        [v["rule"] for v in catalog.values() if v["rule"]],
+        "source_references__source",
+    )
     return [
         {
             "id": key,
@@ -63,7 +69,9 @@ def catalog_definitions(catalog):
             "parameters": value["rule"].parameters if value["rule"] else {},
             "description": value["entry"].description,
             "formula": value["rule"].formula if value["rule"] else None,
-            "source": value["rule"].source if value["rule"] else "",
+            "source": ", ".join(
+                map(str, value["rule"].source_references.all())
+            ) if value["rule"] else "",
         }
         for key, value in catalog.items()
     ]

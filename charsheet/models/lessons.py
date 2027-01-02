@@ -47,13 +47,6 @@ class Lesson(models.Model):
         default="",
         help_text="Optionale Person oder Quelle des Fluff-Zitats.",
     )
-    source_reference = models.CharField(
-        max_length=250,
-        blank=True,
-        default="",
-        verbose_name="Herkunft",
-        help_text="Optional: Buch und Seite, z. B. 'Grundregelwerk, S. 285'.",
-    )
     activation_type = models.CharField(
         max_length=20,
         choices=ActivationType.choices,

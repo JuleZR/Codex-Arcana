@@ -1,5 +1,7 @@
 """Domain models grouped by concern for the charsheet app."""
 
+from django.contrib.contenttypes.fields import GenericRelation
+
 from .attribute_flavor import (
     AttributeRating, GeneralAttributeMeaning, RaceAttributeFlavor,
 )
@@ -213,7 +215,24 @@ from .techniques import (
     TechniqueSemanticEffect,
 )
 
+from .sources import Source, SourceReference
+
+
+for _model in (
+    Race, Skill, Trait, Language, Country, Organization,
+    NobilityRankSystem, School, SchoolPath, Technique, Specialization,
+    Lesson, Spell, Aspect, DivineEntity, Pantheon, DruidCult, ShamanPatron,
+    Item, Material, Quality, Rune, WeaponType, Creature,
+    CreatureSpecialSkill, CreatureTraitDefinition, CreatureCommand,
+    CreaturePowerRule, CreatureCategoryRule, VampireTrait, VampirePower,
+    DaemonicPower,
+):
+    _model.add_to_class("source_references", GenericRelation(SourceReference))
+
+
 __all__ = [
+    "Source",
+    "SourceReference",
     "CreatureCategoryRule",
     "CreatureCreation",
     "CreaturePowerRule",

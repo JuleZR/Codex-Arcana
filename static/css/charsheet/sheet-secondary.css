@@ -5282,6 +5282,30 @@ body.inventory-dragging[data-drag-allow-equip-weapon="1"] [data-inventory-zone="
   overflow-wrap: anywhere;
 }
 
+.floating-tooltip-card__sources {
+  flex: 0 0 auto;
+  max-height: 25vh;
+  overflow-y: auto;
+  padding: 7px 12px 8px;
+  background:
+    linear-gradient(#b69a6199, #b69a6199) center top / calc(100% - 24px) 1px no-repeat,
+    linear-gradient(135deg, #fcf7ed, #f1e5d1);
+}
+
+.floating-tooltip-card__sources .floating-tooltip-card__source {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  color: #705337;
+  font-size: 0.85rem;
+}
+
+.floating-tooltip-card__sources [aria-hidden] {
+  flex: 0 0 18px;
+  height: 18px;
+}
+
 .floating-tooltip-card__source[hidden],
 .floating-tooltip-card__section--substance[hidden] {
   display: none;

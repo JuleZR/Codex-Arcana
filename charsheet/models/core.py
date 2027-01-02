@@ -318,7 +318,6 @@ class Organization(models.Model):
     size_category = models.CharField(
         max_length=100, choices=SizeCategory.choices,
     )
-    source_reference = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         ordering = ["name", "id"]

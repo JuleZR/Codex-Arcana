@@ -1,8 +1,9 @@
+{% load card_sources %}
 <button type="button" class="trait_line_text tooltip_target"
         data-tooltip-mode="skill-card" data-tooltip-inline="off"
         data-tooltip-card-variant="skill" data-tooltip-card-extra-sections="none"
         data-tooltip-card-key="trait:{{ kind }}:{{ trait.id|default:trait.name }}"
         data-tooltip-title="{{ trait.display_name }}"
         data-tooltip-subtitle="{{ kind }} ({{ trait.points }}){% if trait.tooltip_subtitle %} · {{ trait.tooltip_subtitle }}{% elif trait.specification_hidden %} · {{ trait.specification_display }}{% endif %}"
-        data-tooltip="{% if trait.nobility_editor_json %}{{ trait.tooltip }}{% else %}{{ trait.description|default:'Keine Beschreibung' }}{% endif %}">{{ trait.display_name }} ({{ trait.points }})</button>
+        data-tooltip="{% if trait.nobility_editor_json %}{{ trait.tooltip }}{% else %}{{ trait.description|default:'Keine Beschreibung' }}{% endif %}">{{ trait.display_name }} ({{ trait.points }}){% card_sources "Trait" trait.trait_id %}</button>
 {% if trait.specification_hidden %}<span class="trait_details_label">&middot; Details</span>{% endif %}

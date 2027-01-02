@@ -882,7 +882,7 @@ function normalizeTooltipSectionRows(rows, sectionLabel) {
   });
 }
 
-function buildTooltipCardSections(markup, { includeExtraSections = true } = {}) {
+function buildTooltipCardSections(markup, { includeExtraSections = true, hasSources = false } = {}) {
   const template = document.createElement("template");
   template.innerHTML = String(markup || "").trim();
   const table = template.content.querySelector("table");
@@ -1015,7 +1015,7 @@ function buildTooltipCardSections(markup, { includeExtraSections = true } = {}) 
     }
   });
 
-  if (includeExtraSections && substanceSource) {
+  if (includeExtraSections && substanceSource && !hasSources) {
     extras.push(`<small class="floating-tooltip-card__source" aria-label="Quelle">${substanceSource}</small>`);
   }
 
@@ -1023,6 +1023,10 @@ function buildTooltipCardSections(markup, { includeExtraSections = true } = {}) 
     leadHtml: createTooltipCardTableMarkup(table, topRows),
     extraHtml: extras.join(""),
   };
+}
+
+function cardSources(target) {
+  return target?.querySelector(":scope > template[data-card-sources]")?.innerHTML || "";
 }
 
 function buildTooltipCardMarkup({
@@ -1041,7 +1045,10 @@ function buildTooltipCardMarkup({
 }) {
   const markers = itemTarget?.querySelector("template[data-item-card-template]")
     ?.content.querySelectorAll(".floating-tooltip-card__homebrew, .floating-tooltip-card__cp");
-  let { leadHtml, extraHtml } = buildTooltipCardSections(bodyMarkup, { includeExtraSections });
+  const sources = cardSources(itemTarget);
+  let { leadHtml, extraHtml } = buildTooltipCardSections(bodyMarkup, {
+    includeExtraSections, hasSources: Boolean(sources),
+  });
   const hasExplicitPowerSections = Boolean(effectMarkup || weaknessMarkup);
   if (hasExplicitPowerSections) {
     const powerSections = [];
@@ -1102,6 +1109,7 @@ function buildTooltipCardMarkup({
       ${contentHtml}
       ${Array.from(markers || [], marker => marker.outerHTML).join("")}
       ${(extraHtml || radarMarkup) ? `<section class="floating-tooltip-card__lore">${extraHtml}${radarMarkup}</section>` : ""}
+      ${sources}
     </div>
   `;
 }
@@ -1977,7 +1985,7 @@ export function initTooltips() {
     tooltip.className = variant
       ? `floating-tooltip floating-tooltip--${variant}`
       : "floating-tooltip";
-    tooltip.innerHTML = renderTooltipMarkup(text);
+    tooltip.innerHTML = renderTooltipMarkup(text) + cardSources(target);
     if (target.matches(".trait_line[data-tooltip-title]")) {
       const heading = document.createElement("p");
       const title = escapeHtml(target.getAttribute("data-tooltip-title") || "");

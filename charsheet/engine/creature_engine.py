@@ -2186,6 +2186,7 @@ class CreatureEngine:
             )
             base_rows.append(
                 {
+                    "skill_id": row.skill_id,
                     "name": display_name(
                         row.skill,
                         override.specification if override else "",
@@ -2226,6 +2227,7 @@ class CreatureEngine:
                 )
                 base_rows.append(
                     {
+                        "skill_id": override.skill_id,
                         "name": display_name(
                             override.skill,
                             override.specification,
@@ -2255,6 +2257,7 @@ class CreatureEngine:
     def languages(self) -> list[dict[str, Any]]:
         rows_by_language_id = {
             row.language_id: {
+                "language_id": row.language_id,
                 "name": row.language.name,
                 "level": int(row.levels or 1),
                 "can_write": bool(row.can_write),
@@ -2271,6 +2274,7 @@ class CreatureEngine:
                     language_row["can_write"] = bool(override.can_write)
                     continue
                 rows_by_language_id[override.language_id] = {
+                    "language_id": override.language_id,
                     "name": override.language.name,
                     "level": min(3, int(override.language.max_level or 1)),
                     "can_write": bool(override.can_write),
@@ -2284,6 +2288,7 @@ class CreatureEngine:
             level = int(row["level"])
             rows.append(
                 {
+                    "language_id": row["language_id"],
                     "name": row["name"],
                     "level": level,
                     "can_write": row["can_write"],
@@ -2334,6 +2339,7 @@ class CreatureEngine:
             value = (override.value_override if override else row.value) + self._modifier_total("creature_special_skill", row.skill.slug)
             rows.append(
                 {
+                    "skill_id": row.skill_id,
                     "name": row.skill.name,
                     "value": value,
                     "value_parts": self._value_display_parts("creature_special_skill", row.skill.slug, value, signed=True),
@@ -2347,6 +2353,7 @@ class CreatureEngine:
                 value = override.value_override + self._modifier_total("creature_special_skill", override.skill.slug)
                 rows.append(
                     {
+                        "skill_id": override.skill_id,
                         "name": override.skill.name,
                         "value": value,
                         "value_parts": self._value_display_parts("creature_special_skill", override.skill.slug, value, signed=True),
@@ -2368,6 +2375,7 @@ class CreatureEngine:
 
         rows = [
             {
+                "trait_id": trait.trait_id,
                 "name": trait.display_name,
                 "level": trait.level,
                 "description": trait.description,
@@ -2380,6 +2388,7 @@ class CreatureEngine:
     def commands(self) -> list[dict[str, Any]]:
         rows = [
             {
+                "command_id": reference.command_id,
                 "name": reference.command.name,
                 "slug": reference.command.slug,
                 "ep_cost": reference.command.ep_cost,
@@ -2400,6 +2409,7 @@ class CreatureEngine:
                     continue
                 rows.append(
                     {
+                        "command_id": command_row.command_id,
                         "name": command_row.name,
                         "slug": command_row.slug,
                         "ep_cost": command_row.ep_cost,
@@ -2491,6 +2501,7 @@ class CreatureEngine:
         age_cycle = vampire_rules.age_cycle() if is_vampire else self.age_cycle()
         vampire_powers = [
             {
+                "id": entry.power.pk,
                 "name": entry.power.name,
                 "level": entry.rank,
                 "description": entry.power.description,
@@ -2654,6 +2665,7 @@ class CreatureEngine:
                     "warnings": vampire_rules.warnings(),
                     "traits": [
                         {
+                            "id": entry.trait.pk,
                             "name": entry.trait.name,
                             "rank": entry.rank,
                             "type": entry.trait.trait_type,

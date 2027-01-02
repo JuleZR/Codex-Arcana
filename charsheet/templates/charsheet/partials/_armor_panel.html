@@ -1,3 +1,4 @@
+{% load card_sources %}
 {% load static %}
 <div class="p2_panel" id="sheetArmorPanel">
   <h2>R&uuml;stung</h2>
@@ -20,6 +21,7 @@
               title="{{ row.summary|escape }}"
               {% if row.quality_color and quality_code != 'common' and 'quality' not in row.tooltip_hidden_fields %} style="--row-quality-color: {{ row.quality_color }};"{% endif %}
               {% if row.tooltip_text %} data-tooltip-side="left" data-tooltip-mode="card" data-tooltip-card-key="item:{{ row.character_item.pk }}" data-tooltip-title="{{ row.item_name|escape }}" data-tooltip-subtitle="{{ row.tooltip_subtitle|escape }}"{% if row.item_image_url %} data-tooltip-image="{{ row.item_image_url }}"{% endif %} data-tooltip-accent="{% if 'quality' not in row.tooltip_hidden_fields %}{{ row.quality_color }}{% endif %}"{% if row.sl_reveal_url %} data-tooltip-reveal-url="{{ row.sl_reveal_url }}"{% endif %}{% if row.sl_hide_url %} data-tooltip-hide-url="{{ row.sl_hide_url }}"{% endif %}{% if row.tooltip_hidden_fields %} data-tooltip-hidden-fields="{{ row.tooltip_hidden_fields }}"{% endif %} data-tooltip="{{ row.tooltip_text }}"{% endif %}>
+                {% if not row.tooltip_hidden_fields %}{% card_sources "Item" row.character_item.item_id %}{% endif %}
             {% include "charsheet/partials/_item_card_markers.html" with homebrew=row.character_item.effective_homebrew purchase_cp=row.character_item.purchase_cp embedded=True only %}
             {% if row.structure_state.crack_level %}
               <span class="equipped_item_cracks" aria-hidden="true"></span>

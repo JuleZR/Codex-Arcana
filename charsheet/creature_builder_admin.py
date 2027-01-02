@@ -3,6 +3,7 @@
 from django import forms
 from django.contrib import admin
 
+from charsheet.source_admin import SourceAdminMixin
 from charsheet.engine.creature_power import CATEGORIES
 from charsheet.models import (
     CreatureCategoryRule,
@@ -23,7 +24,7 @@ class CreatureCategoryRuleForm(forms.ModelForm):
 
 
 @admin.register(CreatureCategoryRule)
-class CreatureCategoryRuleAdmin(admin.ModelAdmin):
+class CreatureCategoryRuleAdmin(SourceAdminMixin, admin.ModelAdmin):
     form = CreatureCategoryRuleForm
     list_display = ("__str__", "grants_natural_survival")
     list_editable = ("grants_natural_survival",)
@@ -31,8 +32,18 @@ class CreatureCategoryRuleAdmin(admin.ModelAdmin):
 
 
 @admin.register(CreaturePowerRule)
-class CreaturePowerRuleAdmin(admin.ModelAdmin):
-    list_display = ("name", "cost_kind", "formula", "official", "source")
+class CreaturePowerRuleAdmin(SourceAdminMixin, admin.ModelAdmin):
+    list_display = ("name", "cost_kind", "formula", "official", "sources")
+
+    @admin.display(description="Quellen")
+    def sources(self, obj):
+        return ", ".join(map(str, obj.source_references.all()))
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related(
+            "source_references__source",
+        )
+
     list_filter = ("official", "cost_kind")
     search_fields = ("name", "key", "description")
     autocomplete_fields = (

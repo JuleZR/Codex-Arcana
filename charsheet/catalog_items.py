@@ -100,7 +100,6 @@ CATALOG_FIELD_LABELS = {
     "detection_mw": "Erkennungs-MW", "power": "Macht",
     "effect_description": "Wirkung", "dosage_notes": "Dosierung",
     "addiction_notes": "Abhängigkeit", "special_rules": "Sonderregeln",
-    "source_reference": "Quelle",
 }
 for _zone, _label in {
     "head": "Kopf", "face": "Gesicht", "eyes": "Augen", "neck": "Hals",

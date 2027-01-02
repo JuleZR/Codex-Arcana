@@ -5,6 +5,7 @@ from collections import defaultdict
 from copy import copy, deepcopy
 
 from . import creature_builder_admin  # noqa: F401
+from .source_admin import SourceAdminMixin
 
 from django.contrib import admin, messages
 from django.contrib.admin.views.main import ChangeList
@@ -470,6 +471,8 @@ ADMIN_MODEL_ORDER = {
     "SkillCategory": 51,
     "Skill": 52,
     "Language": 53,
+    "Source": 54,
+    "SourceReference": 55,
     "Trait": 60,
     "TraitExclusion": 61,
     "TraitChoiceDefinition": 62,
@@ -538,6 +541,8 @@ ADMIN_MODEL_SECTIONS = {
     "SkillCategory": (51, "Regelwerk: Grundlagen"),
     "Skill": (52, "Regelwerk: Grundlagen"),
     "Language": (53, "Regelwerk: Grundlagen"),
+    "Source": (54, "Regelwerk: Grundlagen"),
+    "SourceReference": (55, "Regelwerk: Grundlagen"),
     "Trait": (60, "Regelwerk: Traits"),
     "TraitExclusion": (61, "Regelwerk: Traits"),
     "TraitChoiceDefinition": (62, "Regelwerk: Traits"),
@@ -620,6 +625,9 @@ def _get_sorted_app_list(request, app_label=None):
     for app in app_list:
         for model in app["models"]:
             object_name = model.get("object_name")
+            if object_name:
+                model["display_label"] = model["name"]
+                model["name"] = object_name
             section_rank, section_name = ADMIN_MODEL_SECTIONS.get(
                 object_name,
                 (999, "Weitere Bereiche"),
@@ -6241,7 +6249,7 @@ class SkillAdminForm(forms.ModelForm):
 
 
 @admin.register(Skill)
-class SkillAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class SkillAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     """Admin configuration for skills."""
 
     form = SkillAdminForm
@@ -6279,7 +6287,7 @@ class SkillAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Race)
-class RaceAdmin(admin.ModelAdmin):
+class RaceAdmin(SourceAdminMixin, admin.ModelAdmin):
     """Admin configuration for races."""
 
     list_display = (
@@ -6547,7 +6555,7 @@ class SchoolTypeAdmin(admin.ModelAdmin):
 
 
 @admin.register(School)
-class SchoolAdmin(admin.ModelAdmin):
+class SchoolAdmin(SourceAdminMixin, admin.ModelAdmin):
     """Admin configuration for schools."""
 
     list_display = (
@@ -6716,7 +6724,7 @@ class ProgressionRuleAdmin(admin.ModelAdmin):
 
 
 @admin.register(Technique)
-class TechniqueAdmin(admin.ModelAdmin):
+class TechniqueAdmin(SourceAdminMixin, admin.ModelAdmin):
     """Admin configuration for techniques and choice metadata."""
 
     list_display = (
@@ -6925,7 +6933,7 @@ class TechniqueAdmin(admin.ModelAdmin):
 
 
 @admin.register(Quality)
-class QualityAdmin(admin.ModelAdmin):
+class QualityAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = ("name", "code", "hex_color", "sort_order", "preview")
     search_fields = ("name", "code", "hex_color")
     ordering = ("sort_order", "name")
@@ -6985,7 +6993,7 @@ class ItemSubTypeAdmin(admin.ModelAdmin):
 
 
 @admin.register(Item)
-class ItemAdmin(admin.ModelAdmin):
+class ItemAdmin(SourceAdminMixin, admin.ModelAdmin):
     """Admin configuration for items."""
 
     action_form = ItemBulkActionForm
@@ -7417,7 +7425,7 @@ class CareerPathTechniqueInline(admin.TabularInline):
 
 
 @admin.register(SchoolPath)
-class SchoolPathAdmin(admin.ModelAdmin):
+class SchoolPathAdmin(SourceAdminMixin, admin.ModelAdmin):
     """Admin configuration for school specialization paths."""
 
     list_display = ("name", "school", "school_type")
@@ -7740,7 +7748,7 @@ class NobilityRankInline(admin.TabularInline):
 
 
 @admin.register(NobilityRankSystem)
-class NobilityRankSystemAdmin(admin.ModelAdmin):
+class NobilityRankSystemAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = ("name",)
     search_fields = ("name", "description")
     inlines = (NobilityRankInline,)
@@ -7760,9 +7768,13 @@ class OrganizationTypeAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Organization)
-class OrganizationAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class OrganizationAdmin(
+    SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin,
+):
     list_display = ("name", "organization_type", "size_category")
-    search_fields = ("name", "slug", "description", "source_reference")
+    search_fields = (
+        "name", "slug", "description", "source_references__source__name",
+    )
     list_filter = ("organization_type", "size_category")
     autocomplete_fields = ("organization_type",)
 
@@ -8000,7 +8012,9 @@ class CharacterSpecializationChoiceInline(admin.StackedInline):
 
 
 @admin.register(Specialization)
-class SpecializationAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class SpecializationAdmin(
+    SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin,
+):
     """Admin configuration for school-bound specializations."""
 
     list_display = ("name", "school", "school_type", "slug", "support_level", "is_active", "sort_order")
@@ -8578,7 +8592,7 @@ class TechniqueRequirementAdmin(admin.ModelAdmin):
 
 
 @admin.register(Lesson)
-class LessonAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class LessonAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     form = LessonAdminForm
     list_display = (
         "name",
@@ -8589,7 +8603,7 @@ class LessonAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
         "requirement_preview",
     )
     search_fields = (
-        "name", "slug", "description", "source_reference",
+        "name", "slug", "description", "source_references__source__name",
         "requirements__required_school__name",
         "requirements__required_technique__name",
     )
@@ -8607,7 +8621,6 @@ class LessonAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
                 "fields": (
                     ("name", "slug"),
                     ("activation_type", "purchase_cost"),
-                    "source_reference",
                     "description",
                     "fluff_quote",
                     "fluff_quote_speaker",
@@ -8813,7 +8826,7 @@ class WeaponFlagAdmin(admin.ModelAdmin):
 
 
 @admin.register(Rune)
-class RuneAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class RuneAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     """Admin configuration for reusable rune definitions."""
 
     list_display = ("name", "slug", "short_description", "is_level_scaled", "allow_multiple")
@@ -9001,7 +9014,7 @@ class RangedWeaponStatsAdmin(admin.ModelAdmin):
 
 
 @admin.register(WeaponType)
-class WeaponTypeAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class WeaponTypeAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     """Admin configuration for rule-level weapon types."""
 
     list_display = ("name", "slug", "sort_order")
@@ -9010,7 +9023,7 @@ class WeaponTypeAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Trait)
-class TraitAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class TraitAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     """Admin configuration for traits and their level boundaries."""
     filter_horizontal = ("allowed_races",)
     list_display = (
@@ -9217,7 +9230,7 @@ class CharacterTraitAdmin(admin.ModelAdmin):
 
 
 @admin.register(Language)
-class LanguageAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class LanguageAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     """Admin configuration for language definitions."""
     list_display = ("name", "slug", "language_type", "max_level")
     list_filter = ("language_type",)
@@ -9243,7 +9256,7 @@ class CountryAdminForm(forms.ModelForm):
 
 
 @admin.register(Country)
-class CountryAdmin(admin.ModelAdmin):
+class CountryAdmin(SourceAdminMixin, admin.ModelAdmin):
     """Admin configuration for countries and their language assignments."""
 
     form = CountryAdminForm
@@ -9388,7 +9401,7 @@ class CharacterShamanPatronAdminForm(forms.ModelForm):
 
 
 @admin.register(Aspect)
-class AspectAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class AspectAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     list_display = (
         "name",
         "slug",
@@ -9441,7 +9454,7 @@ class AspectAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Spell)
-class SpellAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class SpellAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     form = SpellAdminForm
     list_display = ("name", "spell_owner", "spell_family", "grade", "panel_badge_label", "spell_attribute", "is_base_spell", "kp_cost")
     search_fields = ("name", "slug")
@@ -9506,14 +9519,21 @@ class SpellAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
         return "-"
 
 
-@admin.register(DivineEntityType, Pantheon)
+@admin.register(DivineEntityType)
 class DivineEntityMetadataAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
     list_display = ("name", "slug")
     search_fields = ("name", "slug")
 
 
+@admin.register(Pantheon)
+class PantheonAdmin(SourceAdminMixin, DivineEntityMetadataAdmin):
+    pass
+
+
 @admin.register(DivineEntity)
-class DivineEntityAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class DivineEntityAdmin(
+    SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin,
+):
     list_display = (
         "name",
         "entity_type",
@@ -9627,7 +9647,7 @@ class DivineEntityAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(DruidCult)
-class DruidCultAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class DruidCultAdmin(SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin):
     list_display = (
         "name", "entity", "school", "aspect_selection_mode",
         "starting_aspect_count", "fixed_aspect_count", "is_customizable",
@@ -9648,7 +9668,9 @@ class DruidCultAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(ShamanPatron)
-class ShamanPatronAdmin(AutoSlugAdminMixin, admin.ModelAdmin):
+class ShamanPatronAdmin(
+    SourceAdminMixin, AutoSlugAdminMixin, admin.ModelAdmin,
+):
     list_display = (
         "name", "entity", "school", "aspect_selection_mode",
         "starting_aspect_count", "fixed_aspect_count", "is_customizable",
@@ -10556,7 +10578,7 @@ class DaemonicPowerTierAdmin(admin.ModelAdmin):
 
 
 @admin.register(VampireTrait)
-class VampireTraitAdmin(admin.ModelAdmin):
+class VampireTraitAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = ("name", "trait_type", "is_active")
     list_filter = ("trait_type", "is_active")
     search_fields = ("name", "slug", "description")
@@ -10565,7 +10587,7 @@ class VampireTraitAdmin(admin.ModelAdmin):
 
 
 @admin.register(VampirePower)
-class VampirePowerAdmin(admin.ModelAdmin):
+class VampirePowerAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = ("name", "weakness", "blood_cost", "can_be_learned_multiple_times", "is_active")
     list_filter = ("can_be_learned_multiple_times", "is_active")
     search_fields = ("name", "slug", "description", "weakness")
@@ -10620,7 +10642,7 @@ class CreatureVampirePowerAdmin(admin.ModelAdmin):
 
 
 @admin.register(DaemonicPower)
-class DaemonicPowerAdmin(admin.ModelAdmin):
+class DaemonicPowerAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = ("name", "tier", "slug")
     list_filter = ("tier",)
     search_fields = ("name", "slug", "description", "weakness_description", "tier__name")
@@ -10773,7 +10795,7 @@ class AssignCreatureTypeForm(forms.Form):
 
 
 @admin.register(Creature)
-class CreatureAdmin(admin.ModelAdmin):
+class CreatureAdmin(SourceAdminMixin, admin.ModelAdmin):
     form = CreatureAdminForm
     change_form_template = "admin/charsheet/creature/change_form.html"
     change_list_template = "admin/charsheet/creature/change_list.html"
@@ -11294,7 +11316,7 @@ class CreatureLanguageAdmin(admin.ModelAdmin):
 
 
 @admin.register(CreatureSpecialSkill)
-class CreatureSpecialSkillAdmin(admin.ModelAdmin):
+class CreatureSpecialSkillAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = ("name", "slug")
     search_fields = ("name", "slug", "description")
     prepopulated_fields = {"slug": ("name",)}
@@ -11341,7 +11363,7 @@ class CreatureSpecialSkillValueAdmin(admin.ModelAdmin):
 
 
 @admin.register(CreatureTraitDefinition)
-class CreatureTraitDefinitionAdmin(admin.ModelAdmin):
+class CreatureTraitDefinitionAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = ("name", "slug", "trait_type", "min_level", "max_level", "cost_display", "hide_from_creature_training")
     search_fields = ("name", "slug", "description")
     list_filter = ("trait_type", "hide_from_creature_training")
@@ -11446,7 +11468,7 @@ class CreatureCommandPrerequisiteInline(admin.TabularInline):
 
 
 @admin.register(CreatureCommand)
-class CreatureCommandAdmin(admin.ModelAdmin):
+class CreatureCommandAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = ("name", "slug", "ep_cost", "difficulty", "prerequisite_display")
     search_fields = ("name", "slug", "description")
     prepopulated_fields = {"slug": ("name",)}
@@ -11595,7 +11617,7 @@ class UserSettingsAdmin(admin.ModelAdmin):
 
 
 @admin.register(Material)
-class MaterialAdmin(admin.ModelAdmin):
+class MaterialAdmin(SourceAdminMixin, admin.ModelAdmin):
     list_display = (
         "name",
         "slug",

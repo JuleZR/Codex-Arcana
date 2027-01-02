@@ -1,3 +1,4 @@
+{% load card_sources %}
 <article class="page page--secondary" id="sheetSecondaryPage">
   <section class="p2_layout">
     <aside class="p2_left_col">
@@ -907,6 +908,7 @@
                       data-wm-search="{{ entry.label|lower }} rune {{ entry.weapon_type_label|lower }}"
                       {% if entry.description %}data-tooltip-side="left" data-tooltip="{{ entry.description }}"{% endif %}
                     >
+                      {% card_sources "Rune" entry.rune_id %}
                       <div class="wm_rune_card_media">
                         {% if entry.image %}
                           <img class="inv_rune_img wm_rune_card_image" src="{{ entry.image }}" alt="">
@@ -1018,6 +1020,7 @@
                   data-school-pin-item
                   data-school-pin-key="vampire-trait:{{ trait.slug }}"
                 >
+                  {% card_sources "VampireTrait" trait.id %}
                   <div class="skill_name_wrap school_row_layout school_row_layout--sub">
                     <span class="skill_name_text">{{ trait.name }}{% if trait.rank > 1 %} {{ trait.rank }}{% endif %}</span>
                     <button type="button" class="school_pin_btn" data-school-pin-toggle data-pin-label="{{ trait.name }}" aria-pressed="false" aria-label="{{ trait.name }} anheften" title="{{ trait.name }} anheften"><span aria-hidden="true">&#x25C7;</span></button>
@@ -1068,6 +1071,7 @@
                   data-school-pin-item
               data-school-pin-key="race:{{ row.technique_id|default:row.entry_name|slugify }}"
             >
+              {% card_sources "Technique" row.technique_id %}
               <div class="skill_name_wrap school_row_layout">
                 <span class="school_row_label">
                   <span class="school_row_origin">{{ row.school_name }}</span>
@@ -1116,6 +1120,7 @@
                   data-tooltip="{{ group.priest_tooltip }}"
                 {% endif %}
               >
+                {% card_sources "DruidCult" group.selected_druid_cult_id %}
                 <button
                   type="button"
                   class="school_group_toggle_btn{% if not group.rows %} school_group_toggle_btn--static{% endif %}"
@@ -1214,6 +1219,7 @@
                   aria-label="Informationen zu {{ group.school_name }}"
                   title="Informationen zu {{ group.school_name }}"
                 >
+                  {% if group.entity_id %}{% card_sources "DivineEntity" group.entity_id %}{% else %}{% card_sources "School" group.school_id %}{% endif %}
                   <span aria-hidden="true">i</span>
                 </button>
                 <button
@@ -1243,6 +1249,7 @@
                   data-school-pin-item
                   data-school-pin-key="technique:{{ row.technique_id|default:row.entry_name|slugify }}"
                 >
+                  {% if row.power_id %}{% card_sources "DaemonicPower" row.power_id %}{% elif row.specialization_id %}{% card_sources "Specialization" row.specialization_id %}{% elif row.weapon_type_id %}{% card_sources "WeaponType" row.weapon_type_id %}{% else %}{% card_sources "Technique" row.technique_id %}{% endif %}
                   <div class="skill_name_wrap school_row_layout school_row_layout--sub">
                     <span class="skill_name_text">
                       <span class="school_row_label--level">{{ row.level_label|default:row.level }}</span>
@@ -1288,6 +1295,7 @@
               data-tooltip="Arkane Schule"
               data-school-search="{{ school.name|lower }} {{ school.level }} arkane schule zauber"
             >
+              {% card_sources "School" school.id %}
               <div class="skill_name_wrap school_row_layout">
                 <span class="school_row_label">
                   {{ school.name }}{% if school.level_label %} {{ school.level_label }}{% endif %}
@@ -1304,6 +1312,7 @@
               data-tooltip="{{ spell_panel_divine_summary.entity_name }}{% if spell_panel_divine_summary.entity_kind %} | {{ spell_panel_divine_summary.entity_kind }}{% endif %}{% if spell_panel_divine_summary.aspects %} [[SUB:Aspekte: {% for aspect in spell_panel_divine_summary.aspects %}{{ aspect.name }} L{{ aspect.level }}{% if not forloop.last %}, {% endif %}{% endfor %}]]{% endif %}"
               data-school-search="{{ spell_panel_divine_summary.school_name|lower }} {{ spell_panel_divine_summary.entity_name|lower }} {{ spell_panel_divine_summary.entity_kind|lower }} {% for aspect in spell_panel_divine_summary.aspects %}{{ aspect.name|lower }} {{ aspect.level }} {% endfor %}"
             >
+              {% card_sources "DivineEntity" spell_panel_divine_summary.entity_id %}
               <div class="skill_name_wrap school_row_layout">
                 <span class="school_row_label">
                   {{ spell_panel_divine_summary.school_name }}{% if spell_panel_divine_summary.school_level_label %} {{ spell_panel_divine_summary.school_level_label }}{% endif %}

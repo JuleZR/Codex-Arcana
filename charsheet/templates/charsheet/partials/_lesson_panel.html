@@ -1,3 +1,4 @@
+{% load card_sources %}
 <div class="p2_spells panel_scroll lesson_panel" id="sheetLessonPanel">
   <div class="spell_panel_header lesson_panel_header">
     <h2>Lektionen</h2>
@@ -27,6 +28,7 @@
                   data-tooltip="{% if row.fluff_quote %}[[LESSONQUOTE]]&#10;{{ row.fluff_quote }}&#10;{% if row.fluff_quote_speaker %}[[SPEAKER:{{ row.fluff_quote_speaker }}]]&#10;{% endif %}[[/LESSONQUOTE]]&#10;&#10;{% endif %}{{ row.description|default:'Keine Beschreibung' }}&#10;&#10;Voraussetzungen: {{ row.requirements_display }}"
                   aria-label="Details zu {{ row.name }} anzeigen"
                 >
+                  {% card_sources "Lesson" row.lesson_id %}
                   <span class="spell_cast_name">{{ row.name }}</span>
                   <span class="spell_cast_meta">{{ row.activation_label }}</span>
                   <span class="lesson_cost_options">

@@ -1,0 +1,11 @@
+<template data-card-sources>
+  <footer class="floating-tooltip-card__sources" aria-label="Quellen">
+    {% regroup references by source as books %}
+    {% for book in books %}
+      <small class="floating-tooltip-card__source">
+        {% if book.grouper.icon %}<span aria-hidden="true" style="background-color: {{ book.grouper.hex_color }}; mask: url('{{ book.grouper.icon.url }}') center / contain no-repeat"></span>{% endif %}
+        <span>{{ book.grouper.name }} · S. {% for ref in book.list %}{{ ref.page }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+      </small>
+    {% endfor %}
+  </footer>
+</template>

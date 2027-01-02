@@ -54,7 +54,6 @@ class CreaturePowerRule(models.Model):
     parameters = models.JSONField(default=dict, blank=True)
     effects = models.JSONField(default=dict, blank=True)
     official = models.BooleanField(default=False)
-    source = models.CharField(max_length=150, blank=True)
     trait = models.OneToOneField(
         "charsheet.CreatureTraitDefinition",
         null=True,

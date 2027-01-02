@@ -162,6 +162,7 @@ from charsheet.models import (
     Organization,
     School,
     Skill,
+    SourceReference,
     SkillCategory,
     Spell,
     Specialization,
@@ -279,6 +280,7 @@ def _vampire_sheet_entries(vampire_rules):
         {
             "name": entry.trait.name,
             "slug": entry.trait.slug,
+            "id": entry.trait.pk,
             "type": entry.trait.trait_type,
             "type_label": (
                 "Vorzug"
@@ -432,6 +434,7 @@ def build_npc_card_context(card, *, adjustments=None):
             continue
         is_combat = entry.school.type.slug in COMBAT_SCHOOL_TYPE_SLUGS
         mark = {
+            "school_id": entry.school_id,
             "name": entry.school.name,
             "level": _to_roman(entry.level),
             "symbol_image_url": _school_symbol_image_url(entry.school),
@@ -1789,6 +1792,7 @@ def _collect_rune_rows(*, item: Item, character_item: CharacterItem | None = Non
                 rows.append(
                     {
                         "name": f"{item_rune.rune.name}{level_label}",
+                        "rune_id": item_rune.rune_id,
                         "description": _rune_card_description(item_rune.rune),
                         "inline_description": _rune_inline_description(item_rune.rune),
                         "image": _rune_image_url(item_rune.rune),
@@ -1805,6 +1809,7 @@ def _collect_rune_rows(*, item: Item, character_item: CharacterItem | None = Non
                 rows.append(
                     {
                         "name": display_name,
+                        "rune_id": spec.rune_id,
                         "description": _rune_card_description(spec.rune),
                         "inline_description": _rune_inline_description(spec.rune),
                         "image": _rune_image_url(spec.rune),
@@ -1816,6 +1821,7 @@ def _collect_rune_rows(*, item: Item, character_item: CharacterItem | None = Non
             rows.append(
                 {
                     "name": rune.name,
+                    "rune_id": rune.pk,
                     "description": _rune_card_description(rune),
                     "inline_description": _rune_inline_description(rune),
                     "image": _rune_image_url(rune),
@@ -1830,6 +1836,7 @@ def _collect_rune_rows(*, item: Item, character_item: CharacterItem | None = Non
             rows.append(
                 {
                     "name": rune.name,
+                    "rune_id": rune.pk,
                     "description": _rune_card_description(rune),
                     "inline_description": _rune_inline_description(rune),
                     "image": _rune_image_url(rune),
@@ -4398,6 +4405,14 @@ def _build_item_tooltip_rows(
     )
     if substance is not None:
         fields = substance.display_fields
+        # Shared item cards also render outside the tooltip templates.
+        refs = item.source_references.select_related("source")
+        sources = "; ".join(
+            f"{ref.source} S.{ref.page}"
+            for ref in refs.order_by("source__name", "page")
+        )
+        if sources:
+            fields.append(("Quelle", sources))
         text = "\n".join(
             f"{label}: {value}" for label, value in fields
         )
@@ -6318,7 +6333,16 @@ def _build_skill_rows(
     skills_by_id = {
         skill.id: skill
         for skill in Skill.objects.select_related("category", "attribute")
-        .prefetch_related("related_skills", "related_skill_categories")
+        .prefetch_related(
+            "related_skills", "related_skill_categories",
+            Prefetch(
+                "source_references",
+                queryset=SourceReference.objects.select_related(
+                    "source",
+                ).order_by("source__name", "page"),
+                to_attr="card_sources",
+            ),
+        )
         .order_by("name", "id")
     }
     character_skills_by_skill_id: dict[int, list[object]] = {}
@@ -6404,6 +6428,8 @@ def _build_skill_rows(
     for row in skill_rows:
         skill = skills_by_id.get(row.get("skill_id"))
         if skill is not None:
+            if row["row_kind"] in ("skill", "skill_specification_parent"):
+                row["card_sources"] = skill.card_sources
             exclusion = engine.modifier_engine.skill_exclusion(
                 skill.slug, specification=row.get("specification"),
                 context={"condition_text": row.get("condition_text", "")},
@@ -6545,6 +6571,7 @@ def _build_trait_rows(character: Character) -> tuple[list[dict], list[dict]]:
         row = {
             "ep_counters": counters.get((entry.trait.slug, entry.pk), []),
             "id": entry.id,
+            "trait_id": entry.trait_id,
             "name": entry.trait.name,
             "description": entry.trait.description,
             "points": (
@@ -8198,6 +8225,9 @@ def _build_school_technique_rows(character: Character, engine) -> tuple[list[dic
                         "tooltip_subtitle": tooltip_subtitle,
                         "tooltip_text": tooltip_text,
                         "tooltip_card_key": tooltip_card_key,
+                        "power_id": (
+                            daemonic_power.pk if daemonic_power else None
+                        ),
                         "can_edit_specification": bool(technique.has_specification),
                         "specification_value": specification_value,
                         "technique_id": technique.id,
@@ -8235,6 +8265,7 @@ def _build_school_technique_rows(character: Character, engine) -> tuple[list[dic
             school_technique_rows.append(
                 {
                     "kind": "specialization",
+                    "specialization_id": specialization.pk,
                     "level": "Spez.",
                     "level_label": "Spez.",
                     "school_name": school_entry.school.name,
@@ -8261,6 +8292,7 @@ def _build_school_technique_rows(character: Character, engine) -> tuple[list[dic
             school_technique_rows.append(
                 {
                     "kind": "weapon_mastery",
+                    "weapon_type_id": mastery.weapon_type_id,
                     "level": mastery.pick_order,
                     "level_label": _to_roman(mastery.pick_order),
                     "school_name": weapon_master_school.name,
@@ -8553,6 +8585,7 @@ def _group_school_technique_rows(
                 row["school_symbol"] = group["symbol"]
                 row["school_symbol_image_url"] = group["symbol_image_url"]
         if entity is not None:
+            group["entity_id"] = entity.pk
             sections = []
             if entity.description:
                 sections.append(entity.description)
@@ -8661,6 +8694,7 @@ def _build_weapon_mastery_arcana_panel(engine) -> dict | None:
         if entry.kind == CharacterWeaponMasteryArcana.ArcanaKind.RUNE and entry.rune_id:
             rune_entries.append({
                 "kind": "rune",
+                "rune_id": entry.rune_id,
                 "label": entry.rune.name,
                 "description": _rune_card_description(entry.rune),
                 "image": _rune_image_url(entry.rune),
@@ -11079,6 +11113,8 @@ def build_character_sheet_context(
         if int(school.get("id") or 0) not in visible_school_group_ids
     ]
     divine_binding = magic_engine._divine_binding()
+    if divine_binding is not None:
+        spell_panel_divine_summary["entity_id"] = divine_binding.entity_id
     if (
         divine_binding is not None
         and int(school_levels.get(divine_binding.school_id, 0) or 0) <= 0

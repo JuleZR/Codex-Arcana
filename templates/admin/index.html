@@ -65,8 +65,8 @@
                                 {{ model.name }}
                               {% endif %}
                             </div>
-                            {% if model.object_name %}
-                              <div class="ca-admin-home__row-meta">{{ model.object_name }}</div>
+                            {% if model.display_label and model.display_label != model.name %}
+                              <div class="ca-admin-home__row-meta">{{ model.display_label }}</div>
                             {% endif %}
                           </div>
 
@@ -99,8 +99,8 @@
                                   {{ model.name }}
                                 {% endif %}
                               </div>
-                              {% if model.object_name %}
-                                <div class="ca-admin-home__row-meta">{{ model.object_name }}</div>
+                              {% if model.display_label and model.display_label != model.name %}
+                                <div class="ca-admin-home__row-meta">{{ model.display_label }}</div>
                               {% endif %}
                             </div>
 
